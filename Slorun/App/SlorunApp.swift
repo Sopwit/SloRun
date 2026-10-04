@@ -11,7 +11,7 @@ import SwiftUI
 struct SlorunApp: App {
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            AppRootView()
         }
     }
 }

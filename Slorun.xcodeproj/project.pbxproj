@@ -8,6 +8,7 @@
 
 /* Begin PBXFileReference section */
 		2DCAE66030726BA900FA08BF /* Slorun.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Slorun.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A00000000000000000000001 /* SlorunTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = SlorunTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -16,6 +17,7 @@
 			path = Slorun;
 			sourceTree = "<group>";
 		};
+		A00000000000000000000002 /* SlorunTests */ = {isa = PBXFileSystemSynchronizedRootGroup; path = SlorunTests; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -24,6 +26,7 @@
 			files = (
 			);
 		};
+		A00000000000000000000005 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -31,6 +34,7 @@
 			isa = PBXGroup;
 			children = (
 				2DCAE66230726BA900FA08BF /* Slorun */,
+				A00000000000000000000002 /* SlorunTests */,
 				2DCAE66130726BA900FA08BF /* Products */,
 			);
 			sourceTree = "<group>";
@@ -39,6 +43,7 @@
 			isa = PBXGroup;
 			children = (
 				2DCAE66030726BA900FA08BF /* Slorun.app */,
+				A00000000000000000000001 /* SlorunTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -64,8 +69,26 @@
 			productReference = 2DCAE66030726BA900FA08BF /* Slorun.app */;
 			productType = "com.apple.product-type.application";
 		};
+		A00000000000000000000003 /* SlorunTests */ = {
+            isa = PBXNativeTarget;
+            buildConfigurationList = A00000000000000000000009;
+            buildPhases = (A00000000000000000000004, A00000000000000000000005, A00000000000000000000006);
+            buildRules = ();
+            dependencies = (A00000000000000000000008);
+            fileSystemSynchronizedGroups = (A00000000000000000000002);
+            name = SlorunTests;
+            productName = SlorunTests;
+            productReference = A00000000000000000000001;
+            productType = "com.apple.product-type.bundle.unit-test";
+        };
 /* End PBXNativeTarget section */
 
+/* Begin PBXContainerItemProxy section */
+        A00000000000000000000007 = {isa = PBXContainerItemProxy; containerPortal = 2DCAE65830726BA900FA08BF; proxyType = 1; remoteGlobalIDString = 2DCAE65F30726BA900FA08BF; remoteInfo = Slorun; };
+/* End PBXContainerItemProxy section */
+/* Begin PBXTargetDependency section */
+        A00000000000000000000008 = {isa = PBXTargetDependency; target = 2DCAE65F30726BA900FA08BF; targetProxy = A00000000000000000000007; };
+/* End PBXTargetDependency section */
 /* Begin PBXProject section */
 		2DCAE65830726BA900FA08BF /* Project object */ = {
 			isa = PBXProject;
@@ -94,6 +117,7 @@
 			projectRoot = "";
 			targets = (
 				2DCAE65F30726BA900FA08BF /* Slorun */,
+				A00000000000000000000003 /* SlorunTests */,
 			);
 		};
 /* End PBXProject section */
@@ -104,6 +128,7 @@
 			files = (
 			);
 		};
+		A00000000000000000000006 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -112,6 +137,7 @@
 			files = (
 			);
 		};
+		A00000000000000000000004 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXSourcesBuildPhase section */
 
 /* Begin XCBuildConfiguration section */
@@ -168,7 +194,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
@@ -226,7 +252,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
@@ -249,7 +275,6 @@
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -263,8 +288,8 @@
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
-				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Debug;
 		};
@@ -281,7 +306,6 @@
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -295,11 +319,45 @@
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
-				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Release;
 		};
+        A0000000000000000000000A = {
+            isa = XCBuildConfiguration;
+            buildSettings = {
+                BUNDLE_LOADER = "$(TEST_HOST)";
+                CODE_SIGN_STYLE = Automatic;
+                DEVELOPMENT_TEAM = M2B2PJGA35;
+                GENERATE_INFOPLIST_FILE = YES;
+                PRODUCT_BUNDLE_IDENTIFIER = slowrunnn.SlorunTests;
+                PRODUCT_NAME = "$(TARGET_NAME)";
+                SWIFT_VERSION = 6.0;
+                SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+                SWIFT_APPROACHABLE_CONCURRENCY = YES;
+                TARGETED_DEVICE_FAMILY = 1;
+                TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Slorun.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Slorun";
+            };
+            name = Debug;
+        };
+        A0000000000000000000000B = {
+            isa = XCBuildConfiguration;
+            buildSettings = {
+                BUNDLE_LOADER = "$(TEST_HOST)";
+                CODE_SIGN_STYLE = Automatic;
+                DEVELOPMENT_TEAM = M2B2PJGA35;
+                GENERATE_INFOPLIST_FILE = YES;
+                PRODUCT_BUNDLE_IDENTIFIER = slowrunnn.SlorunTests;
+                PRODUCT_NAME = "$(TARGET_NAME)";
+                SWIFT_VERSION = 6.0;
+                SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+                SWIFT_APPROACHABLE_CONCURRENCY = YES;
+                TARGETED_DEVICE_FAMILY = 1;
+                TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Slorun.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Slorun";
+            };
+            name = Release;
+        };
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -319,6 +377,7 @@
 			);
 			defaultConfigurationName = Release;
 		};
+        A00000000000000000000009 = {isa = XCConfigurationList; buildConfigurations = (A0000000000000000000000A, A0000000000000000000000B); defaultConfigurationName = Release; };
 /* End XCConfigurationList section */
 	};
 	rootObject = 2DCAE65830726BA900FA08BF /* Project object */;

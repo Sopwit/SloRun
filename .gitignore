@@ -1,0 +1,19 @@
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Xcode user state
+xcuserdata/
+*.xcuserstate
+
+# Local build products
+DerivedData/
+build/
+.build/
+*.xcresult
+*.ipa
+*.dSYM/
+
+# Swift Package Manager local state (keep Package.resolved shared)
+.swiftpm/
