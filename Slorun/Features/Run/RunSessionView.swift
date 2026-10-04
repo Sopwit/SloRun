@@ -1,0 +1,135 @@
+import SwiftUI
+import UIKit
+
+struct RunSessionView: View {
+    let model: RunSessionModel
+    var dismissSession: () -> Void = {}
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AccessibilityFocusState private var statusFocused: Bool
+    @ScaledMetric(relativeTo: .largeTitle) private var countdownSize = 112
+
+    private var confirmsFinish: Binding<Bool> {
+        Binding(
+            get: { model.state == .finishConfirmation },
+            set: { if !$0 { model.continueRun() } }
+        )
+    }
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                switch model.state {
+                case .preparing:
+                    Color(uiColor: .systemBackground)
+                case .countdown:
+                    countdown
+                case .active, .paused, .finishConfirmation:
+                    metrics
+                case .completed:
+                    RunCompletionView(snapshot: model.snapshot, done: finish)
+                }
+            }
+            .background(Color(uiColor: .systemBackground))
+            .toolbar(.hidden, for: .navigationBar)
+        }
+        .interactiveDismissDisabled()
+        .alert("Finish this demo run?", isPresented: confirmsFinish) {
+            Button("Finish Demo Run") { model.finishDemo() }
+            Button("Continue Run", role: .cancel) { model.continueRun() }
+        } message: {
+            Text("You can review the sample result. Nothing is stored permanently.")
+        }
+        .task(id: model.state) {
+            guard model.state == .countdown else { return }
+            // Animation pacing only; never a tracking clock or source of metrics.
+            for _ in RunSessionModel.CountdownStep.allCases {
+                do { try await Task.sleep(for: .seconds(1)) }
+                catch { return }
+                guard !Task.isCancelled, model.state == .countdown else { return }
+                model.advanceCountdown()
+            }
+        }
+        .onAppear { statusFocused = true }
+        .onChange(of: model.state) { _, _ in statusFocused = true }
+        .onChange(of: model.countdownStep) { _, step in
+            if UIAccessibility.isVoiceOverRunning {
+                UIAccessibility.post(notification: .announcement, argument: step.display)
+            }
+        }
+    }
+
+    private var countdown: some View {
+        VStack(spacing: SlorunSpacing.large) {
+            Spacer(minLength: SlorunSpacing.standard)
+            Text("Demo countdown").font(.headline)
+            Text(verbatim: model.countdownStep.display)
+                .font(.system(size: countdownSize, weight: .bold, design: .rounded))
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+                .contentTransition(reduceMotion ? .identity : .numericText())
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: model.countdownStep)
+                .accessibilityLabel(model.countdownStep == .go ? Text("Go") : Text("\(model.countdownStep.display)"))
+                .accessibilityFocused($statusFocused)
+            Text("Sample metrics. No recording.").font(.body)
+            Spacer(minLength: SlorunSpacing.standard)
+            Button(role: .cancel) {
+                model.cancelCountdown()
+                dismissSession()
+            } label: {
+                Text("Cancel").font(.headline)
+                    .frame(maxWidth: .infinity, minHeight: 64)
+            }
+            .buttonStyle(.bordered)
+        }
+        .padding(SlorunSpacing.large)
+    }
+
+    private var metrics: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: SlorunSpacing.large) {
+                Text(model.state == .active ? "Demo Run" : "Paused")
+                    .font(.title.weight(.bold))
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityFocused($statusFocused)
+                Text("Sample metrics • not recording")
+                    .font(.body).foregroundStyle(.secondary)
+                RunMetricView(title: "Current Pace", value: model.snapshot.currentPace, unit: "minutes per kilometer", prominent: true)
+                RunMetricView(title: "Distance", value: model.snapshot.distance, unit: "kilometers")
+                RunMetricView(title: "Elapsed Time", value: model.snapshot.elapsedTime, unit: "minutes and seconds")
+                if let heartRate = model.snapshot.heartRate {
+                    RunMetricView(title: "Heart Rate", value: heartRate.formatted(), unit: "beats per minute")
+                }
+            }
+            .padding(SlorunSpacing.large)
+        }
+        .safeAreaInset(edge: .bottom) {
+            VStack(spacing: SlorunSpacing.medium) {
+                if model.state == .active {
+                    Button { model.pause() } label: { Label("Pause", systemImage: "pause.fill") }
+                        .buttonStyle(SlorunPrimaryButtonStyle())
+                } else {
+                    Button { model.resume() } label: { Label("Resume", systemImage: "play.fill") }
+                        .buttonStyle(SlorunPrimaryButtonStyle())
+                    Button { model.requestFinish() } label: {
+                        Text("Finish").font(.headline)
+                            .frame(maxWidth: .infinity, minHeight: 64)
+                    }
+                    .buttonStyle(.bordered)
+                }
+            }
+            .padding(SlorunSpacing.standard)
+            .background(Color(uiColor: .systemBackground))
+        }
+    }
+
+    private func finish() {
+        model.reset()
+        dismissSession()
+    }
+}
+
+#Preview("Countdown") { RunSessionView(model: .init(state: .countdown)) }
+#Preview("Active") { RunSessionView(model: .init(state: .active)) }
+#Preview("Paused • dark") { RunSessionView(model: .init(state: .paused)).preferredColorScheme(.dark) }
+#Preview("Active • large") { RunSessionView(model: .init(state: .active)).environment(\.dynamicTypeSize, .accessibility3) }

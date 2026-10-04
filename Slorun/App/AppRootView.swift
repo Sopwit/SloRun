@@ -1,24 +1,30 @@
-//
-//  AppRootView.swift
-//  Slorun
-//
-//  Created by Emir Demirtaş on 4.10.2026.
-//
-
 import SwiftUI
 
 struct AppRootView: View {
+    @State private var selection: AppTab = .home
+
     var body: some View {
-        VStack {
-            Image(systemName: "globe")
-                .imageScale(.large)
-                .foregroundStyle(.tint)
-            Text("Merhaba, Yusuf")
+        TabView(selection: $selection) {
+            NavigationStack { HomeView(openRun: { selection = .run }) }
+                .tabItem { Label(AppTab.home.title, systemImage: AppTab.home.systemImage) }
+                .tag(AppTab.home)
+            NavigationStack { PlanView() }
+                .tabItem { Label(AppTab.plan.title, systemImage: AppTab.plan.systemImage) }
+                .tag(AppTab.plan)
+            NavigationStack { RunPreparationView() }
+                .tabItem { Label(AppTab.run.title, systemImage: AppTab.run.systemImage) }
+                .tag(AppTab.run)
+            NavigationStack { ProgressView() }
+                .tabItem { Label(AppTab.progress.title, systemImage: AppTab.progress.systemImage) }
+                .tag(AppTab.progress)
+            NavigationStack { ProfileView() }
+                .tabItem { Label(AppTab.profile.title, systemImage: AppTab.profile.systemImage) }
+                .tag(AppTab.profile)
         }
-        .padding()
+        .tint(SlorunTheme.accent)
     }
 }
 
-#Preview {
-    AppRootView()
-}
+#Preview("Light") { AppRootView() }
+#Preview("Dark") { AppRootView().preferredColorScheme(.dark) }
+#Preview("Large text") { AppRootView().environment(\.dynamicTypeSize, .accessibility3) }

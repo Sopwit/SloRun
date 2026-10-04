@@ -6,6 +6,16 @@
 	objectVersion = 110;
 	objects = {
 
+/* Begin PBXContainerItemProxy section */
+		A00000000000000000000007 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 2DCAE65830726BA900FA08BF /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 2DCAE65F30726BA900FA08BF;
+			remoteInfo = Slorun;
+		};
+/* End PBXContainerItemProxy section */
+
 /* Begin PBXFileReference section */
 		2DCAE66030726BA900FA08BF /* Slorun.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Slorun.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A00000000000000000000001 /* SlorunTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = SlorunTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -17,7 +27,11 @@
 			path = Slorun;
 			sourceTree = "<group>";
 		};
-		A00000000000000000000002 /* SlorunTests */ = {isa = PBXFileSystemSynchronizedRootGroup; path = SlorunTests; sourceTree = "<group>"; };
+		A00000000000000000000002 /* SlorunTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = SlorunTests;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -26,7 +40,11 @@
 			files = (
 			);
 		};
-		A00000000000000000000005 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		A00000000000000000000005 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			files = (
+			);
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -70,25 +88,28 @@
 			productType = "com.apple.product-type.application";
 		};
 		A00000000000000000000003 /* SlorunTests */ = {
-            isa = PBXNativeTarget;
-            buildConfigurationList = A00000000000000000000009;
-            buildPhases = (A00000000000000000000004, A00000000000000000000005, A00000000000000000000006);
-            buildRules = ();
-            dependencies = (A00000000000000000000008);
-            fileSystemSynchronizedGroups = (A00000000000000000000002);
-            name = SlorunTests;
-            productName = SlorunTests;
-            productReference = A00000000000000000000001;
-            productType = "com.apple.product-type.bundle.unit-test";
-        };
+			isa = PBXNativeTarget;
+			buildConfigurationList = A00000000000000000000009 /* Build configuration list for PBXNativeTarget "SlorunTests" */;
+			buildPhases = (
+				A00000000000000000000004 /* Sources */,
+				A00000000000000000000005 /* Frameworks */,
+				A00000000000000000000006 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A00000000000000000000008 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				A00000000000000000000002 /* SlorunTests */,
+			);
+			name = SlorunTests;
+			productName = SlorunTests;
+			productReference = A00000000000000000000001 /* SlorunTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 /* End PBXNativeTarget section */
 
-/* Begin PBXContainerItemProxy section */
-        A00000000000000000000007 = {isa = PBXContainerItemProxy; containerPortal = 2DCAE65830726BA900FA08BF; proxyType = 1; remoteGlobalIDString = 2DCAE65F30726BA900FA08BF; remoteInfo = Slorun; };
-/* End PBXContainerItemProxy section */
-/* Begin PBXTargetDependency section */
-        A00000000000000000000008 = {isa = PBXTargetDependency; target = 2DCAE65F30726BA900FA08BF; targetProxy = A00000000000000000000007; };
-/* End PBXTargetDependency section */
 /* Begin PBXProject section */
 		2DCAE65830726BA900FA08BF /* Project object */ = {
 			isa = PBXProject;
@@ -128,7 +149,11 @@
 			files = (
 			);
 		};
-		A00000000000000000000006 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		A00000000000000000000006 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			files = (
+			);
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -137,8 +162,20 @@
 			files = (
 			);
 		};
-		A00000000000000000000004 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		A00000000000000000000004 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			files = (
+			);
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		A00000000000000000000008 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 2DCAE65F30726BA900FA08BF /* Slorun */;
+			targetProxy = A00000000000000000000007 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		2DCAE66930726BAA00FA08BF /* Debug configuration for PBXProject "Slorun" */ = {
@@ -324,40 +361,40 @@
 			};
 			name = Release;
 		};
-        A0000000000000000000000A = {
-            isa = XCBuildConfiguration;
-            buildSettings = {
-                BUNDLE_LOADER = "$(TEST_HOST)";
-                CODE_SIGN_STYLE = Automatic;
-                DEVELOPMENT_TEAM = M2B2PJGA35;
-                GENERATE_INFOPLIST_FILE = YES;
-                PRODUCT_BUNDLE_IDENTIFIER = slowrunnn.SlorunTests;
-                PRODUCT_NAME = "$(TARGET_NAME)";
-                SWIFT_VERSION = 6.0;
-                SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
-                SWIFT_APPROACHABLE_CONCURRENCY = YES;
-                TARGETED_DEVICE_FAMILY = 1;
-                TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Slorun.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Slorun";
-            };
-            name = Debug;
-        };
-        A0000000000000000000000B = {
-            isa = XCBuildConfiguration;
-            buildSettings = {
-                BUNDLE_LOADER = "$(TEST_HOST)";
-                CODE_SIGN_STYLE = Automatic;
-                DEVELOPMENT_TEAM = M2B2PJGA35;
-                GENERATE_INFOPLIST_FILE = YES;
-                PRODUCT_BUNDLE_IDENTIFIER = slowrunnn.SlorunTests;
-                PRODUCT_NAME = "$(TARGET_NAME)";
-                SWIFT_VERSION = 6.0;
-                SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
-                SWIFT_APPROACHABLE_CONCURRENCY = YES;
-                TARGETED_DEVICE_FAMILY = 1;
-                TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Slorun.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Slorun";
-            };
-            name = Release;
-        };
+		A0000000000000000000000A /* Debug configuration for PBXNativeTarget "SlorunTests" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = M2B2PJGA35;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = slowrunnn.SlorunTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Slorun.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Slorun";
+			};
+			name = Debug;
+		};
+		A0000000000000000000000B /* Release configuration for PBXNativeTarget "SlorunTests" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = M2B2PJGA35;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = slowrunnn.SlorunTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Slorun.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Slorun";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -377,7 +414,14 @@
 			);
 			defaultConfigurationName = Release;
 		};
-        A00000000000000000000009 = {isa = XCConfigurationList; buildConfigurations = (A0000000000000000000000A, A0000000000000000000000B); defaultConfigurationName = Release; };
+		A00000000000000000000009 /* Build configuration list for PBXNativeTarget "SlorunTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A0000000000000000000000A /* Debug configuration for PBXNativeTarget "SlorunTests" */,
+				A0000000000000000000000B /* Release configuration for PBXNativeTarget "SlorunTests" */,
+			);
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 	};
 	rootObject = 2DCAE65830726BA900FA08BF /* Project object */;

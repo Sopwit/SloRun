@@ -5,8 +5,9 @@ import Testing
 struct AppRootViewTests {
     @Test @MainActor
     func rootViewComposesWithoutPlatformDependencies() {
-        let root = AppRootView()
-        // Exercise root composition without sensors, storage, or permissions.
-        _ = root.body
+        // Host the stateful shell instead of reading body outside SwiftUI.
+        let host = UIHostingController(rootView: AppRootView())
+        host.loadViewIfNeeded()
+        #expect(host.isViewLoaded)
     }
 }
