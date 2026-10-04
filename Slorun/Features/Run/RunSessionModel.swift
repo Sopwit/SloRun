@@ -48,6 +48,7 @@ final class RunSessionModel {
     private(set) var state: State = .preparing
     private(set) var countdownStep: CountdownStep = .three
     private(set) var tracker = RunTracker()
+    private(set) var routeGeometry = RunRouteGeometry()
     private(set) var lastCompletedSnapshot: RunSessionSnapshot?
     private(set) var displayInstant: RunInstant
     @ObservationIgnored let location: any RunLocationSource
@@ -124,13 +125,16 @@ final class RunSessionModel {
                 readinessSample = nil
             }
         } else if state == .active {
-            tracker.receive(sample, at: now)
+            if tracker.receive(sample, at: now), let point = tracker.route.last {
+                routeGeometry.append(point)
+            }
         }
     }
     func start() {
         refresh()
         guard state == .preparing, readiness == .ready else { return }
         tracker = RunTracker()
+        routeGeometry = RunRouteGeometry()
         countdownStep = .three
         state = .countdown
     }
@@ -187,6 +191,7 @@ final class RunSessionModel {
     func reset() {
         guard state == .completed else { return }
         tracker = RunTracker()
+        routeGeometry = RunRouteGeometry()
         state = .preparing
         countdownStep = .three
         // The latest completed run remains reviewable for this app session only.

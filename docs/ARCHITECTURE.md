@@ -3,8 +3,9 @@
 Slorun is an iPhone-first, native SwiftUI running application. The foundation uses
 Xcode 27, the installed Swift 6.4 compiler in Swift 6 language mode, and an iOS 17
 minimum. Development favors local-first data ownership and minimal dependencies.
-Phase 2 implements real iPhone outdoor recording with Core Location. Persistence,
-MapKit presentation, HealthKit, networking, and watch support remain deferred.
+Phase 2 implements real iPhone outdoor recording with Core Location. Phase 3 adds
+native MapKit live and completed route presentation. Persistence, HealthKit, app
+networking, and watch support remain deferred.
 
 ## Current structure
 
@@ -26,6 +27,8 @@ MapKit presentation, HealthKit, networking, and watch support remain deferred.
 
 Core Location → LocationService → LocationSample → LocationFilter → RunTracker →
 RunMetrics / RecordedRun → RunSessionSnapshot / RunSessionModel → SwiftUI.
+Accepted route segments → RunSessionSnapshot (completed) / RunSessionModel (live)
+→ RunRouteGeometry → RunRouteMapView → native SwiftUI MapKit.
 
 App composes features in one app module. LocationService alone owns CLLocationManager
 and converts CLLocation at the boundary. RunTracker uses Apple geodesic distance
@@ -87,7 +90,7 @@ Rejected samples never enter the accepted route or add distance. A single speed 
 keeps the last good baseline. Poor/stale fixes, service errors, permission changes,
 and gaps >15 s sever the baseline rather than drawing a guessed straight line. Every
 accepted RunTrackPoint stores the plain sample, active-time offset, and segment number.
-Future maps must honor segment breaks. Filter settings are conservative starting values
+Map presentation honors those segment breaks. Filter settings are conservative starting values
 that require outdoor device tuning; this is not a Kalman filter or elevation correction.
 
 ## Running engine and timing
@@ -157,7 +160,8 @@ Elapsed Time, and large pause/resume/finish controls. No fake heart rate is show
 real recording. RunMetricView combines values/units for accessibility. Scroll layouts,
 64-point active controls, Reduce Motion countdown, and accessibility heading focus remain.
 Loading/readiness/error states explain blocked Start; temporary location trouble explains
-that timing continues. There is no map UI.
+that timing continues. Metrics remains the default; a native Metrics / Map picker
+changes presentation without changing recording or the persistent bottom controls.
 
 RunSessionSnapshot adapts real RecordedRun data or explicit RunDemoData fixtures. Completion
 and detail show actual totals, completed splits, available elevation, start/end times,
@@ -165,6 +169,41 @@ and accepted route-point count. A completed run remains in RunSessionModel and R
 Run after Done, for the current app session only. Starting another run replaces that result
 on completion. Sample historical activities remain labeled sample; real runs never use
 fixture fallback and are not inserted into the prototype history or Progress analytics.
+
+## Route presentation (Phase 3)
+
+`Features/Run/Maps` is the MapKit boundary. RunSessionModel appends one point to its
+RunRouteGeometry only when RunTracker accepts the sample. No map or camera type enters
+the engine, filter, numeric models, or location service. RunSessionSnapshot's existing
+RecordedRun retains the full ordered route and semantic IDs for completed maps.
+
+RunRouteGeometry incrementally projects coordinates, groups contiguous semantic IDs,
+and maintains bounds and endpoints. It emits no empty segments. A defensive invalid
+coordinate also breaks geometry, preventing a connection over omitted data. IDs are
+unique per presentation segment, even if a source ID reappears. Each segment with at
+least two points gets one native MapPolyline; single-point segments have no fabricated
+line. There is no per-point annotation, simplification, or full-track projection in the
+one-second metrics refresh. A completed route is projected once into view-owned state.
+Bounds fitting is linear in point count on construction and has 35% padding plus a
+250-meter minimum viewport. No route means no coordinate or arbitrary default city.
+
+RunRouteMapView owns MapCameraPosition and follow state. Entering live Map follows the
+latest accepted coordinate. Native positionedByUser disables subsequent automatic camera
+updates after pan/zoom; Recenter resumes follow. Following changes center without repeated
+animation. Native camera callbacks retain zoom distance through pan/zoom and Recenter. Paused samples cannot
+move the marker or extend the polyline. Outages retain the last accepted position with
+an explicit stale/unavailable caption; reacquisition starts a new semantic segment.
+The accepted fix also supplies a native accuracy circle and an accuracy caption.
+The map never uses native UserAnnotation or user-location camera data, which could
+bypass the running engine's acceptance filter.
+
+Completed detail puts a fitted map between summary and splits. Start/finish use text
+and distinct symbols; coincident endpoints have a combined label, and fewer than two
+points omit endpoint markers. Sample activities have an explicit no-route message.
+Standard flat maps exclude POIs and traffic. System colors/backgrounds, native text,
+large controls, route summaries, and marker labels support accessibility. Map imagery
+is provided by Apple Maps and depends on network availability; coordinate overlays
+remain separate from imagery availability. No custom tile loading or offline maps.
 
 ## Testing and deferred boundaries
 
@@ -175,7 +214,7 @@ The shared Slorun scheme runs the hosted tests. Debug/Release compilation and ru
 validation use installed Xcode 27 / iOS 27 Simulator; iOS 17 remains the deployment minimum
 but is not runtime-tested here. Device signing still requires an available provisioned team.
 
-MapKit/route rendering, persistence/SwiftData, HealthKit/heart rate, watchOS/connectivity,
+Persistence/SwiftData, HealthKit/heart rate, watchOS/connectivity,
 weather, accounts/backend/social, widgets/Live Activities, and coaching remain deferred.
 Swift Charts continues to render only the sample Progress chart. Add platform wrappers
 only when those integrations exist. No third-party dependencies were introduced.

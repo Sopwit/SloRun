@@ -7,6 +7,8 @@ struct RunSessionView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AccessibilityFocusState private var statusFocused: Bool
+    private enum Display: String, CaseIterable { case metrics = "Metrics", map = "Map" }
+    @State private var display: Display = .metrics
     @ScaledMetric(relativeTo: .largeTitle) private var countdownSize = 112
 
     private var confirmsFinish: Binding<Bool> {
@@ -25,7 +27,7 @@ struct RunSessionView: View {
                 case .countdown:
                     countdown
                 case .active, .paused, .finishConfirmation:
-                    metrics
+                    session
                 case .completed:
                     RunCompletionView(snapshot: model.snapshot, done: finish)
                 }
@@ -98,24 +100,27 @@ struct RunSessionView: View {
         .padding(SlorunSpacing.large)
     }
 
-    private var metrics: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: SlorunSpacing.large) {
-                Text(model.state == .active ? "Running" : "Paused")
-                    .font(.title.weight(.bold))
-                    .accessibilityAddTraits(.isHeader)
-                    .accessibilityFocused($statusFocused)
-                if model.state == .active, let message = model.trackingMessage {
-                    Text(message).font(.body).foregroundStyle(.secondary)
-                }
-                RunMetricView(title: "Current Pace", value: model.snapshot.currentPace, unit: "minutes per kilometer", prominent: true)
-                RunMetricView(title: "Distance", value: model.snapshot.distance, unit: "kilometers")
-                RunMetricView(title: "Elapsed Time", value: model.snapshot.elapsedTime, unit: "minutes and seconds")
-                if let heartRate = model.snapshot.heartRate {
-                    RunMetricView(title: "Heart Rate", value: heartRate.formatted(), unit: "beats per minute")
+    private var session: some View {
+        VStack(spacing: 0) {
+            Picker("Run display", selection: $display) {
+                ForEach(Display.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .padding(.horizontal, SlorunSpacing.standard)
+            .padding(.top, SlorunSpacing.small)
+            if display == .metrics {
+                metrics
+            } else {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: SlorunSpacing.standard) {
+                        status
+                        RunRouteMapView(route: model.routeGeometry, live: true,
+                                        paused: model.state != .active, trackingMessage: model.trackingMessage)
+                            .frame(minHeight: 360)
+                    }
+                    .padding(SlorunSpacing.standard)
                 }
             }
-            .padding(SlorunSpacing.large)
         }
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: SlorunSpacing.medium) {
@@ -134,6 +139,33 @@ struct RunSessionView: View {
             }
             .padding(SlorunSpacing.standard)
             .background(Color(uiColor: .systemBackground))
+        }
+    }
+
+    private var status: some View {
+        VStack(alignment: .leading, spacing: SlorunSpacing.small) {
+            Text(model.state == .active ? "Running" : "Paused")
+                .font(.title.weight(.bold))
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityFocused($statusFocused)
+            if model.state == .active, let message = model.trackingMessage {
+                Text(message).font(.body).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private var metrics: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: SlorunSpacing.large) {
+                status
+                RunMetricView(title: "Current Pace", value: model.snapshot.currentPace, unit: "minutes per kilometer", prominent: true)
+                RunMetricView(title: "Distance", value: model.snapshot.distance, unit: "kilometers")
+                RunMetricView(title: "Elapsed Time", value: model.snapshot.elapsedTime, unit: "minutes and seconds")
+                if let heartRate = model.snapshot.heartRate {
+                    RunMetricView(title: "Heart Rate", value: heartRate.formatted(), unit: "beats per minute")
+                }
+            }
+            .padding(SlorunSpacing.large)
         }
     }
 

@@ -48,7 +48,7 @@ struct ProfileView: View {
                         Section {
                             Text("Slorun").font(.title.weight(.bold))
                             Text("Minimal while running. Detailed after running.")
-                            Text("A native iPhone running app with outdoor GPS tracking. Maps and permanent storage are not implemented.").foregroundStyle(.secondary)
+                            Text("A native iPhone running app with outdoor GPS tracking. Live and completed routes use Apple Maps. Permanent storage is not implemented.").foregroundStyle(.secondary)
                             if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String {
                                 LabeledContent("Version", value: version)
                             }

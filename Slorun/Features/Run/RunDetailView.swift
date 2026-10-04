@@ -19,7 +19,13 @@ struct RunDetailView: View {
                     RunMetricView(title: "Heart Rate", value: heartRate.formatted(), unit: "beats per minute")
                 }
                 section("Route") {
-                    Text(snapshot.isSample ? "No recorded route for this sample activity." : "Route points were recorded. Map visualization comes in the next phase.")
+                    if snapshot.isSample {
+                        Text("No recorded route for this sample activity.")
+                    } else if let points = snapshot.recordedRun?.route, !points.isEmpty {
+                        CompletedRunMapView(points: points)
+                    } else {
+                        Text("No recorded coordinates for this run.").foregroundStyle(.secondary)
+                    }
                 }
                 section("Splits") {
                     if snapshot.splits.isEmpty { Text("No completed kilometer splits.").foregroundStyle(.secondary) }
