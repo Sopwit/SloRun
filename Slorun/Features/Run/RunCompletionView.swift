@@ -12,7 +12,7 @@ struct RunCompletionView: View {
                     .font(.largeTitle.weight(.bold))
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityFocused($titleFocused)
-                Text("Sample run • not saved").font(.body).foregroundStyle(.secondary)
+                Text(snapshot.isSample ? "Sample run • not saved" : "Recorded run • available this app session only").font(.body).foregroundStyle(.secondary)
                 RunMetricView(title: "Distance", value: snapshot.distance, unit: "kilometers", prominent: true)
                 RunMetricView(title: "Average Pace", value: snapshot.averagePace, unit: "minutes per kilometer")
                 RunMetricView(title: "Time", value: snapshot.elapsedTime, unit: "minutes and seconds")

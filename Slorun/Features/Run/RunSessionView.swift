@@ -4,6 +4,7 @@ import UIKit
 struct RunSessionView: View {
     let model: RunSessionModel
     var dismissSession: () -> Void = {}
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AccessibilityFocusState private var statusFocused: Bool
     @ScaledMetric(relativeTo: .largeTitle) private var countdownSize = 112
@@ -33,11 +34,11 @@ struct RunSessionView: View {
             .toolbar(.hidden, for: .navigationBar)
         }
         .interactiveDismissDisabled()
-        .alert("Finish this demo run?", isPresented: confirmsFinish) {
-            Button("Finish Demo Run") { model.finishDemo() }
+        .alert("Finish this run?", isPresented: confirmsFinish) {
+            Button("Finish Run") { model.finish() }
             Button("Continue Run", role: .cancel) { model.continueRun() }
         } message: {
-            Text("You can review the sample result. Nothing is stored permanently.")
+            Text("You can review your recorded run during this app session. It is not saved permanently.")
         }
         .task(id: model.state) {
             guard model.state == .countdown else { return }
@@ -49,8 +50,20 @@ struct RunSessionView: View {
                 model.advanceCountdown()
             }
         }
+        .task {
+            while !Task.isCancelled {
+                model.refresh()
+                do { try await Task.sleep(for: .seconds(1)) } catch { return }
+            }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { model.foreground() }
+        }
         .onAppear { statusFocused = true }
-        .onChange(of: model.state) { _, _ in statusFocused = true }
+        .onChange(of: model.state) { _, state in
+            statusFocused = true
+            if state == .preparing { dismissSession() }
+        }
         .onChange(of: model.countdownStep) { _, step in
             if UIAccessibility.isVoiceOverRunning {
                 UIAccessibility.post(notification: .announcement, argument: step.display)
@@ -61,7 +74,7 @@ struct RunSessionView: View {
     private var countdown: some View {
         VStack(spacing: SlorunSpacing.large) {
             Spacer(minLength: SlorunSpacing.standard)
-            Text("Demo countdown").font(.headline)
+            Text("Get ready").font(.headline)
             Text(verbatim: model.countdownStep.display)
                 .font(.system(size: countdownSize, weight: .bold, design: .rounded))
                 .monospacedDigit()
@@ -71,7 +84,7 @@ struct RunSessionView: View {
                 .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: model.countdownStep)
                 .accessibilityLabel(model.countdownStep == .go ? Text("Go") : Text("\(model.countdownStep.display)"))
                 .accessibilityFocused($statusFocused)
-            Text("Sample metrics. No recording.").font(.body)
+            Text("Recording begins after GO.").font(.body)
             Spacer(minLength: SlorunSpacing.standard)
             Button(role: .cancel) {
                 model.cancelCountdown()
@@ -88,12 +101,13 @@ struct RunSessionView: View {
     private var metrics: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: SlorunSpacing.large) {
-                Text(model.state == .active ? "Demo Run" : "Paused")
+                Text(model.state == .active ? "Running" : "Paused")
                     .font(.title.weight(.bold))
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityFocused($statusFocused)
-                Text("Sample metrics • not recording")
-                    .font(.body).foregroundStyle(.secondary)
+                if model.state == .active, let message = model.trackingMessage {
+                    Text(message).font(.body).foregroundStyle(.secondary)
+                }
                 RunMetricView(title: "Current Pace", value: model.snapshot.currentPace, unit: "minutes per kilometer", prominent: true)
                 RunMetricView(title: "Distance", value: model.snapshot.distance, unit: "kilometers")
                 RunMetricView(title: "Elapsed Time", value: model.snapshot.elapsedTime, unit: "minutes and seconds")
@@ -129,7 +143,4 @@ struct RunSessionView: View {
     }
 }
 
-#Preview("Countdown") { RunSessionView(model: .init(state: .countdown)) }
-#Preview("Active") { RunSessionView(model: .init(state: .active)) }
-#Preview("Paused • dark") { RunSessionView(model: .init(state: .paused)).preferredColorScheme(.dark) }
-#Preview("Active • large") { RunSessionView(model: .init(state: .active)).environment(\.dynamicTypeSize, .accessibility3) }
+#Preview("Preparation boundary") { RunSessionView(model: .init()) }

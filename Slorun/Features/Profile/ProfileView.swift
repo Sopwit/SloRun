@@ -37,9 +37,9 @@ struct ProfileView: View {
             Section("Privacy & App") {
                 NavigationLink("Privacy") {
                     List {
-                        Section("This prototype") {
-                            Text("Run metrics, plans, and profile information are sample data.")
-                            Text("Slorun does not record your location, request health access, or send data to a backend. Demo results and settings are not saved.")
+                        Section("Your data") {
+                            Text("History, plans, and profile information are sample data. Free Run records real location and metrics.")
+                            Text("Slorun records your location only after you enable GPS in Run. Ongoing runs use location in the background. Completed runs remain in memory for this app session only. No health data is read and no data is sent to a backend.")
                         }
                     }.navigationTitle("Privacy")
                 }
@@ -48,7 +48,7 @@ struct ProfileView: View {
                         Section {
                             Text("Slorun").font(.title.weight(.bold))
                             Text("Minimal while running. Detailed after running.")
-                            Text("A native running-app prototype. Tracking and persistence are not implemented.").foregroundStyle(.secondary)
+                            Text("A native iPhone running app with outdoor GPS tracking. Maps and permanent storage are not implemented.").foregroundStyle(.secondary)
                             if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String {
                                 LabeledContent("Version", value: version)
                             }

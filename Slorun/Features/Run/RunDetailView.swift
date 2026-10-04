@@ -9,8 +9,8 @@ struct RunDetailView: View {
             VStack(alignment: .leading, spacing: SlorunSpacing.large) {
                 Text(snapshot.date, format: .dateTime.month(.wide).day().year())
                     .font(.subheadline)
-                Label("Sample Run", systemImage: "info.circle").font(.headline)
-                Text("Demonstration data only. This activity was not recorded or saved.")
+                Label(snapshot.isSample ? "Sample Run" : "Recorded Run", systemImage: snapshot.isSample ? "info.circle" : "figure.run").font(.headline)
+                Text(snapshot.isSample ? "Demonstration data only. This activity was not recorded or saved." : "Recorded on this iPhone. Available only during this app session; not saved permanently.")
                     .font(.body).foregroundStyle(.secondary)
                 RunMetricView(title: "Distance", value: snapshot.distance, unit: "kilometers", prominent: true)
                 RunMetricView(title: "Average Pace", value: snapshot.averagePace, unit: "minutes per kilometer")
@@ -19,13 +19,14 @@ struct RunDetailView: View {
                     RunMetricView(title: "Heart Rate", value: heartRate.formatted(), unit: "beats per minute")
                 }
                 section("Route") {
-                    Text("Route visualization is unavailable. GPS and maps are not connected in this prototype.")
+                    Text(snapshot.isSample ? "No recorded route for this sample activity." : "Route points were recorded. Map visualization comes in the next phase.")
                 }
                 section("Splits") {
+                    if snapshot.splits.isEmpty { Text("No completed kilometer splits.").foregroundStyle(.secondary) }
                     ForEach(snapshot.splits) { split in
                         VStack(alignment: .leading, spacing: SlorunSpacing.extraSmall) {
                             Text("Split \(split.id) • \(split.distanceKilometers.formatted()) km").font(.headline)
-                            Text("Time: \(RunSessionSnapshot.clock(split.durationSeconds))")
+                            Text("Time: \(RunSessionSnapshot.clock(split.durationSeconds)) • Pace: \(split.pace) min/km")
                                 .monospacedDigit()
                         }
                         .accessibilityElement(children: .combine)
@@ -33,21 +34,32 @@ struct RunDetailView: View {
                 }
                 section("Pace") {
                     Text("Average pace: \(snapshot.averagePace) min/km")
-                    Text("Pace samples and trends are unavailable in this demo.").foregroundStyle(.secondary)
+                    Text("Pace trend visualization is not available yet.").foregroundStyle(.secondary)
                 }
                 section("Heart Rate") {
                     if let heartRate = snapshot.heartRate {
                         Text("Sample heart rate: \(heartRate) bpm")
                     } else {
-                        Text("No heart-rate sample available.")
+                        Text("Heart rate is unavailable until a supported source is connected.")
                     }
                     Text("No sensor is connected. Heart-rate history is unavailable.").foregroundStyle(.secondary)
                 }
-                section("Elevation") { Text("Elevation data is unavailable in this demo.") }
+                section("Elevation") {
+                    if let gain = snapshot.elevationGainMeters {
+                        Text("Gain: \(gain.formatted(.number.precision(.fractionLength(0)))) m")
+                        Text(snapshot.elevationIsComplete ? "GPS altitude estimate." : "Incomplete GPS altitude estimate; some samples lacked reliable altitude.")
+                            .foregroundStyle(.secondary)
+                    } else { Text("Reliable elevation data is unavailable.") }
+                }
                 section("Run Information") {
                     Text("Type: Free Run")
-                    Text("Source: Slorun demo fixture")
-                    Text("Storage: Not saved")
+                    Text(snapshot.isSample ? "Source: Slorun demo fixture" : "Source: iPhone Core Location")
+                    Text("Storage: Not saved permanently")
+                    if let run = snapshot.recordedRun {
+                        Text("Started: \(run.startedAt.formatted(date: .omitted, time: .standard))")
+                        Text("Finished: \(run.endedAt.formatted(date: .omitted, time: .standard))")
+                        Text("Accepted GPS points: \(run.route.count)")
+                    }
                 }
             }
             .padding(SlorunSpacing.large)
