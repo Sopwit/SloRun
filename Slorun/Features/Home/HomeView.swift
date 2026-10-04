@@ -1,60 +1,54 @@
 import SwiftUI
 
 struct HomeView: View {
+    @Environment(RunStore.self) private var store
     var openRun: () -> Void = {}
-    let runs: [RunSessionSnapshot]
-
-    init(runs: [RunSessionSnapshot] = RunDemoData.recent, openRun: @escaping () -> Void = {}) {
-        self.runs = runs
-        self.openRun = openRun
-    }
+    private var week: RunPeriodSummary { RunStatistics.period(.week, history: store.history) }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: SlorunSpacing.large) {
                 VStack(alignment: .leading, spacing: SlorunSpacing.small) {
-                    Text(PlanDemoData.today, format: .dateTime.weekday(.wide).month(.abbreviated).day())
+                    Text(Date.now, format: .dateTime.weekday(.wide).month(.abbreviated).day())
                         .font(.subheadline).foregroundStyle(.secondary)
                     Text("Make time for your next run.").font(.largeTitle.weight(.bold)).accessibilityAddTraits(.isHeader)
-                    Label("Sample week • October 2026", systemImage: "info.circle").font(.body)
-                }
-                if let workout = PlanDemoData.week.today {
-                    Text("Today’s workout").font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
-                    WorkoutCard(workout: workout)
-                    NavigationLink { WorkoutDetailView(workout: workout) } label: { Text("Start Workout") }
-                        .buttonStyle(SlorunPrimaryButtonStyle())
-                        .accessibilityHint("Opens a sample workout preview. Structured execution is unavailable.")
-                    Text("Preview the sample workout; structured execution is not available.")
-                        .font(.body).foregroundStyle(.secondary)
                 }
                 Button(action: openRun) {
                     Text("Free Run").font(.headline).frame(maxWidth: .infinity, minHeight: 44)
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(SlorunPrimaryButtonStyle())
                 .accessibilityHint("Opens Run preparation. Does not start recording.")
-                VStack(alignment: .leading, spacing: SlorunSpacing.medium) {
-                    Text("This week").font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
-                    let week = ProgressDemoData.period(.week)
-                    Text("\(week.totalDistance.formatted(.number.precision(.fractionLength(2)))) km")
-                        .font(.largeTitle.weight(.bold)).monospacedDigit()
-                    Text("\(week.runs.count) runs • \(ProgressDemoData.weeklyGoalKilometers.formatted()) km sample goal")
-                    SwiftUI.ProgressView(value: week.totalDistance, total: ProgressDemoData.weeklyGoalKilometers)
-                        .accessibilityLabel("Sample weekly distance goal")
-                        .accessibilityValue(Text("\(week.totalDistance.formatted()) of \(ProgressDemoData.weeklyGoalKilometers.formatted()) kilometers"))
-                }
-                Text("Recent activity").font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
-                if runs.isEmpty {
-                    ContentUnavailableView("No sample runs", systemImage: "figure.run", description: Text("Recent activities will appear here."))
-                } else {
-                    ForEach(runs.indices, id: \.self) { index in
-                        NavigationLink { RunDetailView(snapshot: runs[index]) } label: {
-                            RunSummaryRow(run: runs[index]).foregroundStyle(.primary)
-                        }
-                        Divider()
+                RunStoreNotice()
+                if store.historyError == nil {
+                    VStack(alignment: .leading, spacing: SlorunSpacing.medium) {
+                        Text("This week").font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
+                        Text("\(week.totalDistance.formatted(.number.precision(.fractionLength(2)))) km")
+                            .font(.largeTitle.weight(.bold)).monospacedDigit()
+                        Text("\(week.runs.count) saved \(week.runs.count == 1 ? "run" : "runs")")
                     }
                 }
-                Text("All activity and progress shown here is sample data, not your recorded history.")
-                    .font(.body).foregroundStyle(.secondary)
+                Text("Recent activity").font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
+                if store.history.isEmpty, store.historyError == nil {
+                    ContentUnavailableView("No saved runs", systemImage: "figure.run",
+                                           description: Text("Finish a Free Run to see your activity here."))
+                }
+                ForEach(Array(store.history.prefix(3))) { entry in
+                    NavigationLink { StoredRunDetailView(id: entry.id) } label: {
+                        RunSummaryRow(run: entry.snapshot).foregroundStyle(.primary)
+                    }
+                    Divider()
+                }
+                NavigationLink("Run History") { RunHistoryView() }.buttonStyle(.bordered)
+                if let workout = PlanDemoData.week.today {
+                    Divider()
+                    Text("Sample training plan").font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
+                    Label("Prototype • October 2026", systemImage: "info.circle")
+                    WorkoutCard(workout: workout)
+                    NavigationLink { WorkoutDetailView(workout: workout) } label: { Text("Preview Workout") }
+                        .buttonStyle(.bordered)
+                    Text("Sample workouts do not count toward your saved activity or progress.")
+                        .foregroundStyle(.secondary)
+                }
             }
             .padding(SlorunSpacing.standard)
         }
@@ -63,6 +57,5 @@ struct HomeView: View {
     }
 }
 
-#Preview { NavigationStack { HomeView() }.tint(SlorunTheme.accent) }
-#Preview("Dark • large") { NavigationStack { HomeView() }.preferredColorScheme(.dark).environment(\.dynamicTypeSize, .accessibility3) }
-#Preview("Empty history") { NavigationStack { HomeView(runs: []) } }
+#Preview("Empty history") { AppRootView() }
+#Preview("Dark • large") { AppRootView().preferredColorScheme(.dark).environment(\.dynamicTypeSize, .accessibility3) }

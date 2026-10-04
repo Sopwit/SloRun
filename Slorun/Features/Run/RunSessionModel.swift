@@ -6,6 +6,13 @@ final class RunSessionModel {
     enum State: Equatable {
         case preparing, countdown, active, paused, finishConfirmation, completed
     }
+    enum SaveState: Equatable {
+        case notSaved, saving, saved(UUID), failed(String)
+    }
+    private(set) var saveState: SaveState = .notSaved
+    @ObservationIgnored private let store: (any RunSaving)?
+    @ObservationIgnored private var pendingSaveID: UUID?
+
     enum Readiness: Equatable {
         case permissionRequired, denied, restricted, reducedAccuracy, acquiring, poorAccuracy, unavailable, ready
         var title: String {
@@ -56,7 +63,8 @@ final class RunSessionModel {
     @ObservationIgnored private var readinessSample: LocationSample?
     @ObservationIgnored private var checkingGPS = false
 
-    init(location: (any RunLocationSource)? = nil, clock: @escaping @MainActor () -> RunInstant = RunInstant.clock()) {
+    init(location: (any RunLocationSource)? = nil, store: (any RunSaving)? = nil, clock: @escaping @MainActor () -> RunInstant = RunInstant.clock()) {
+        self.store = store
         self.location = location ?? LocationService()
         self.clock = clock
         displayInstant = clock()
@@ -135,6 +143,8 @@ final class RunSessionModel {
         guard state == .preparing, readiness == .ready else { return }
         tracker = RunTracker()
         routeGeometry = RunRouteGeometry()
+        saveState = .notSaved
+        pendingSaveID = nil
         countdownStep = .three
         state = .countdown
     }
@@ -187,9 +197,29 @@ final class RunSessionModel {
         checkingGPS = false
         readinessSample = nil
         state = .completed
+        pendingSaveID = UUID()
+        retrySave()
+    }
+    func retrySave() {
+        guard state == .completed, let snapshot = lastCompletedSnapshot,
+              let id = pendingSaveID else { return }
+        if case .saved = saveState { return }
+        guard let store else {
+            saveState = .failed("Local storage is unavailable. Keep Slorun open to retain this completed run.")
+            return
+        }
+        saveState = .saving
+        do {
+            let savedID = try store.save(snapshot, id: id)
+            lastCompletedSnapshot?.storedID = savedID
+            saveState = .saved(savedID)
+        } catch {
+            saveState = .failed("Your run could not be saved. It remains in memory. Keep Slorun open, check available device storage, and retry.")
+        }
     }
     func reset() {
         guard state == .completed else { return }
+        if store != nil, lastCompletedSnapshot?.storedID == nil { return }
         tracker = RunTracker()
         routeGeometry = RunRouteGeometry()
         state = .preparing

@@ -38,8 +38,8 @@ struct ProfileView: View {
                 NavigationLink("Privacy") {
                     List {
                         Section("Your data") {
-                            Text("History, plans, and profile information are sample data. Free Run records real location and metrics.")
-                            Text("Slorun records your location only after you enable GPS in Run. Ongoing runs use location in the background. Completed runs remain in memory for this app session only. No health data is read and no data is sent to a backend.")
+                            Text("Completed Free Runs and their GPS routes are stored locally on this iPhone. Training plans and profile information remain sample data.")
+                            Text("Slorun records your location only after you enable GPS in Run. Ongoing runs use location in the background. Completed runs are saved locally and can be deleted from Run History. Unfinished runs remain in memory only. No health data is read and no data is sent to a backend.")
                         }
                     }.navigationTitle("Privacy")
                 }
@@ -48,7 +48,7 @@ struct ProfileView: View {
                         Section {
                             Text("Slorun").font(.title.weight(.bold))
                             Text("Minimal while running. Detailed after running.")
-                            Text("A native iPhone running app with outdoor GPS tracking. Live and completed routes use Apple Maps. Permanent storage is not implemented.").foregroundStyle(.secondary)
+                            Text("A native iPhone running app with outdoor GPS tracking. Live and completed routes use Apple Maps. Completed runs are saved on this iPhone with SwiftData.").foregroundStyle(.secondary)
                             if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String {
                                 LabeledContent("Version", value: version)
                             }

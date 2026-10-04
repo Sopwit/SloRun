@@ -29,7 +29,7 @@ struct RunSessionView: View {
                 case .active, .paused, .finishConfirmation:
                     session
                 case .completed:
-                    RunCompletionView(snapshot: model.snapshot, done: finish)
+                    RunCompletionView(snapshot: model.snapshot, saveState: model.saveState, retrySave: model.retrySave, done: finish)
                 }
             }
             .background(Color(uiColor: .systemBackground))
@@ -40,7 +40,7 @@ struct RunSessionView: View {
             Button("Finish Run") { model.finish() }
             Button("Continue Run", role: .cancel) { model.continueRun() }
         } message: {
-            Text("You can review your recorded run during this app session. It is not saved permanently.")
+            Text("Finishing stops recording and saves this completed run on your iPhone.")
         }
         .task(id: model.state) {
             guard model.state == .countdown else { return }

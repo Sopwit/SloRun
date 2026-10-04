@@ -1,6 +1,6 @@
 import Foundation
 
-/// Presentation adapter for explicit sample history and real in-memory recordings.
+/// Presentation adapter for explicit fixtures, live metrics, and real completed recordings.
 struct RunSessionSnapshot {
     struct Split: Identifiable {
         let id: Int
@@ -18,6 +18,9 @@ struct RunSessionSnapshot {
     let elapsedSeconds: Int
     let heartRate: Int?
     let splits: [Split]
+    var storedID: UUID?
+    var routeIssue: String?
+    var splitIssue: String?
     var isSample = true
     var recordedRun: RecordedRun? = nil
     var elevationGainMeters: Double? = nil

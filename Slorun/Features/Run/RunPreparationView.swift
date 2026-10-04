@@ -1,7 +1,11 @@
 import SwiftUI
 
 struct RunPreparationView: View {
-    @State private var model = RunSessionModel()
+    @Environment(RunStore.self) private var store
+    @State private var model: RunSessionModel
+    init(store: RunStore) {
+        _model = State(initialValue: RunSessionModel(store: store))
+    }
     @State private var presentsSession = false
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openURL) private var openURL
@@ -11,7 +15,7 @@ struct RunPreparationView: View {
             VStack(alignment: .leading, spacing: SlorunSpacing.large) {
                 Text("Free Run").font(.largeTitle.weight(.bold)).accessibilityAddTraits(.isHeader)
                 Text("Find your rhythm.").font(.title2)
-                Text("Record an outdoor run with your iPhone. Your latest completed run stays available during this app session.")
+                Text("Record an outdoor run with your iPhone. Completed runs are saved locally on your iPhone.")
                     .font(.body).foregroundStyle(.secondary)
                 VStack(alignment: .leading, spacing: SlorunSpacing.standard) {
                     Label("Outdoor run", systemImage: "sun.max").font(.headline)
@@ -39,10 +43,11 @@ struct RunPreparationView: View {
                 .buttonStyle(SlorunPrimaryButtonStyle())
                 .disabled(model.readiness != .ready)
                 .accessibilityHint("Recording starts after the countdown when GPS is ready.")
-                Text("No permanent storage yet. Keep Slorun open until you have reviewed your run.")
+                Text("Finish your run to save it. An unfinished recording is not recovered after app termination.")
                     .font(.body).foregroundStyle(.secondary)
-                if let completed = model.lastCompletedSnapshot {
-                    NavigationLink("Review Last Run") { RunDetailView(snapshot: completed) }
+                NavigationLink("Run History") { RunHistoryView() }.buttonStyle(.bordered)
+                if let completed = store.history.first {
+                    NavigationLink("Review Last Run") { StoredRunDetailView(id: completed.id) }
                         .buttonStyle(.bordered)
                 }
             }
@@ -66,6 +71,4 @@ struct RunPreparationView: View {
     }
 }
 
-#Preview("Preparation") { NavigationStack { RunPreparationView() } }
-#Preview("Preparation • dark") { NavigationStack { RunPreparationView() }.preferredColorScheme(.dark) }
-#Preview("Preparation • large") { NavigationStack { RunPreparationView() }.environment(\.dynamicTypeSize, .accessibility3) }
+#Preview("Preparation") { AppRootView() }

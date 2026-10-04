@@ -2,6 +2,8 @@ import SwiftUI
 
 struct RunCompletionView: View {
     let snapshot: RunSessionSnapshot
+    var saveState: RunSessionModel.SaveState = .notSaved
+    var retrySave: () -> Void = {}
     var done: () -> Void = {}
     @AccessibilityFocusState private var titleFocused: Bool
 
@@ -12,12 +14,31 @@ struct RunCompletionView: View {
                     .font(.largeTitle.weight(.bold))
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityFocused($titleFocused)
-                Text(snapshot.isSample ? "Sample run • not saved" : "Recorded run • available this app session only").font(.body).foregroundStyle(.secondary)
+                if snapshot.isSample {
+                    Text("Sample run • not saved").foregroundStyle(.secondary)
+                } else {
+                    switch saveState {
+                    case .saved:
+                        Label("Run saved on this iPhone", systemImage: "checkmark.circle.fill")
+                    case .saving:
+                        SwiftUI.ProgressView("Saving run…")
+                    case .failed(let message):
+                        Text("Save failed").font(.headline)
+                        Text(message).foregroundStyle(.secondary)
+                        Button("Retry Save", action: retrySave).buttonStyle(.borderedProminent)
+                    case .notSaved:
+                        Text("Run not saved yet").foregroundStyle(.secondary)
+                    }
+                }
                 RunMetricView(title: "Distance", value: snapshot.distance, unit: "kilometers", prominent: true)
                 RunMetricView(title: "Average Pace", value: snapshot.averagePace, unit: "minutes per kilometer")
                 RunMetricView(title: "Time", value: snapshot.elapsedTime, unit: "minutes and seconds")
                 NavigationLink {
-                    RunDetailView(snapshot: snapshot, done: done)
+                    if case .saved(let id) = saveState {
+                        StoredRunDetailView(id: id, done: done)
+                    } else {
+                        RunDetailView(snapshot: snapshot)
+                    }
                 } label: { Text("View Details") }
                 .buttonStyle(SlorunPrimaryButtonStyle())
                 Button(action: done) {
@@ -25,6 +46,7 @@ struct RunCompletionView: View {
                         .frame(maxWidth: .infinity, minHeight: 64)
                 }
                 .buttonStyle(.bordered)
+                .disabled(!snapshot.isSample && snapshot.storedID == nil)
             }
             .padding(SlorunSpacing.large)
         }

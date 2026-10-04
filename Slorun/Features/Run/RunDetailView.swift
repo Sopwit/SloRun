@@ -10,7 +10,7 @@ struct RunDetailView: View {
                 Text(snapshot.date, format: .dateTime.month(.wide).day().year())
                     .font(.subheadline)
                 Label(snapshot.isSample ? "Sample Run" : "Recorded Run", systemImage: snapshot.isSample ? "info.circle" : "figure.run").font(.headline)
-                Text(snapshot.isSample ? "Demonstration data only. This activity was not recorded or saved." : "Recorded on this iPhone. Available only during this app session; not saved permanently.")
+                Text(snapshot.isSample ? "Demonstration data only. This activity was not recorded or saved." : (snapshot.storedID != nil ? "Saved locally on this iPhone." : "Not saved. This completed run remains in memory only."))
                     .font(.body).foregroundStyle(.secondary)
                 RunMetricView(title: "Distance", value: snapshot.distance, unit: "kilometers", prominent: true)
                 RunMetricView(title: "Average Pace", value: snapshot.averagePace, unit: "minutes per kilometer")
@@ -21,6 +21,8 @@ struct RunDetailView: View {
                 section("Route") {
                     if snapshot.isSample {
                         Text("No recorded route for this sample activity.")
+                    } else if let issue = snapshot.routeIssue {
+                        Text(issue).foregroundStyle(.secondary)
                     } else if let points = snapshot.recordedRun?.route, !points.isEmpty {
                         CompletedRunMapView(points: points)
                     } else {
@@ -28,7 +30,8 @@ struct RunDetailView: View {
                     }
                 }
                 section("Splits") {
-                    if snapshot.splits.isEmpty { Text("No completed kilometer splits.").foregroundStyle(.secondary) }
+                    if let issue = snapshot.splitIssue { Text(issue).foregroundStyle(.secondary) }
+                    else if snapshot.splits.isEmpty { Text("No completed kilometer splits.").foregroundStyle(.secondary) }
                     ForEach(snapshot.splits) { split in
                         VStack(alignment: .leading, spacing: SlorunSpacing.extraSmall) {
                             Text("Split \(split.id) • \(split.distanceKilometers.formatted()) km").font(.headline)
@@ -60,7 +63,7 @@ struct RunDetailView: View {
                 section("Run Information") {
                     Text("Type: Free Run")
                     Text(snapshot.isSample ? "Source: Slorun demo fixture" : "Source: iPhone Core Location")
-                    Text("Storage: Not saved permanently")
+                    Text(snapshot.storedID != nil ? "Storage: Saved on this iPhone" : "Storage: Not saved")
                     if let run = snapshot.recordedRun {
                         Text("Started: \(run.startedAt.formatted(date: .omitted, time: .standard))")
                         Text("Finished: \(run.endedAt.formatted(date: .omitted, time: .standard))")

@@ -4,8 +4,8 @@ Slorun is an iPhone-first, native SwiftUI running application. The foundation us
 Xcode 27, the installed Swift 6.4 compiler in Swift 6 language mode, and an iOS 17
 minimum. Development favors local-first data ownership and minimal dependencies.
 Phase 2 implements real iPhone outdoor recording with Core Location. Phase 3 adds
-native MapKit live and completed route presentation. Persistence, HealthKit, app
-networking, and watch support remain deferred.
+native MapKit live and completed route presentation. Phase 4 adds on-device SwiftData
+persistence and real History/Home/Progress. HealthKit, app networking, and watch support remain deferred.
 
 ## Current structure
 
@@ -13,8 +13,11 @@ networking, and watch support remain deferred.
   Each destination owns an independent NavigationStack; Run opens preparation only.
 - `Slorun/Features`: Home, Plan, Run, Progress, Profile, and shared WorkoutDetail UI.
   Run contains real preparation, countdown, active/paused recording, completion, and
-  detail presentation. Explicit sample fixtures remain shared by Home and Progress.
+  detail presentation. History, Home and Progress use stored real runs. Plan/profile
+  retain explicitly labeled prototype fixtures.
 - `Slorun/Core/Location`: native location adapter, plain location samples, and quality filter.
+- `Slorun/Persistence`: versioned SwiftData models, primitive payload codecs, central
+  container recovery, and the main-actor RunStore boundary.
 - `Slorun/Core/Running`: deterministic RunTracker value engine and numeric run models.
 - `Slorun/DesignSystem`: spacing (4–32 points), radius (12/16 points), and semantic
   theme access. Native system typography and controls remain in use.
@@ -149,7 +152,8 @@ Temporary GPS loss and revoked permission do not finish or reset the run. Active
 continues, pace becomes unavailable when interrupted/stale, and reacquisition establishes
 a new route segment. Foregrounding refreshes authorization. No background polling,
 unrelated background modes, automatic restart, or relaunch recovery is implemented.
-Force quitting, process termination, or device restart loses the in-memory run. Simulator
+Force quitting, process termination, or device restart loses an unfinished in-memory run.
+Completed runs survive once an explicit save succeeds. Simulator
 cannot establish physical GPS quality, sustained background delivery, or locked-device
 reliability; those require the checklist in PHASE2_VALIDATION.md on a real iPhone.
 
@@ -165,10 +169,11 @@ changes presentation without changing recording or the persistent bottom control
 
 RunSessionSnapshot adapts real RecordedRun data or explicit RunDemoData fixtures. Completion
 and detail show actual totals, completed splits, available elevation, start/end times,
-and accepted route-point count. A completed run remains in RunSessionModel and Review Last
-Run after Done, for the current app session only. Starting another run replaces that result
-on completion. Sample historical activities remain labeled sample; real runs never use
-fixture fallback and are not inserted into the prototype history or Progress analytics.
+and accepted route-point count. Finishing freezes the original result and requests an explicit
+RunStore save. Only successful persistence permits the saved label and Done. Failure keeps
+the snapshot and stable pending UUID in memory, offers Retry Save, and disables discard.
+View Details then loads by persisted UUID. Review Last Run selects the newest surviving
+stored run; deletion cannot leave an obsolete session snapshot in that shortcut.
 
 ## Route presentation (Phase 3)
 
@@ -214,37 +219,72 @@ The shared Slorun scheme runs the hosted tests. Debug/Release compilation and ru
 validation use installed Xcode 27 / iOS 27 Simulator; iOS 17 remains the deployment minimum
 but is not runtime-tested here. Device signing still requires an available provisioned team.
 
-Persistence/SwiftData, HealthKit/heart rate, watchOS/connectivity,
-weather, accounts/backend/social, widgets/Live Activities, and coaching remain deferred.
-Swift Charts continues to render only the sample Progress chart. Add platform wrappers
-only when those integrations exist. No third-party dependencies were introduced.
+HealthKit/heart rate, watchOS/connectivity, weather, accounts/backend/social,
+widgets/Live Activities, and coaching remain deferred. No third-party dependencies.
 
-## Cohesive Phase 1 screens
+## Local persistence (Phase 4)
 
-Home, Plan, and WorkoutDetail consume WorkoutPresentation and PlanDemoData's fixed
-October 5–11 sample week, with October 7 designated as today. The sample intervals
-structure totals 38 minutes (three recoveries between four repetitions).
-WorkoutCard is shared by Home and Plan and remains workout-specific. Home's
-Start Workout previews this content; it does not execute it. Free Run invokes an
-AppRootView callback that selects the existing Run tab without starting a session.
+RunTracker → immutable RecordedRun → completed RunSessionSnapshot → RunStore →
+SwiftData → summary history / selected detail reconstruction → SwiftUI → MapKit.
+The runtime engine remains unchanged and has no SwiftData, SwiftUI, or MapKit dependency.
+LocationSample already imports CoreLocation for its iOS conversion/distance helper; a
+future shared Android core would need a platform location/geodesic adapter. Phase 4
+adds no further Apple framework coupling to these value types.
 
-RunDemoData.recent is the common three-run history. Home and Progress reuse
-RunSummaryRow and RunDetailView with RunSessionSnapshot. Done is optional in the
-detail view: session callers supply it; history uses native back navigation.
-No persistence-facing activity model is added.
+SlorunApp centrally owns RunStorage. Production creates an on-device ModelContainer;
+SwiftData cloud and group containers are disabled. Previews and hosted tests use memory
+containers, never the developer database. Initialization failure shows a recovery screen
+and Retry, with no automatic reset, deletion, or silent volatile fallback.
 
-ProgressDemoData computes sample period totals and daily distances from that
-history: week-to-date (October 5–7), month-to-date (October 1–7). Prior-period
-comparisons are explicit fixed fixtures over equivalent elapsed periods. Home
-uses the same weekly summary. The native Swift Charts bar chart has an accessible
-summary and exact daily values as text; accessibility text sizes use the textual
-representation alone. Records are sample presentation data, not detected records.
+RunSchemaV1 is a VersionedSchema at 1.0.0 with two models per activity. StoredRun has a
+unique UUID, original start/end Date, exact Double meters and fractional active seconds,
+optional elevation gain/completeness, and a fastest-completed-kilometer summary index.
+Average pace is derived from the frozen numeric distance/time, not a future GPS algorithm.
+The sole current activity type is Free Run; no formatted strings or redundant title are
+persisted. StoredRunContent is a faulted one-to-one child with a cascade delete relationship.
+It holds route and split Data. Route uses externalStorage so SwiftData can manage larger
+blobs; there is no per-point object graph or custom sidecar database management.
 
-ProfileDemoData references the shared goal and uses a fictional identity. Units
-and shoes are informational fixtures, not editable settings. Appearance follows
-the system. Health, privacy, and About screens explain the current recording and in-memory storage
-behavior. There is no account, Health connection, or stored preference.
+Both payloads are version-1 Codable binary property lists. The ordered route preserves
+primitive coordinates, optional sensor values, reference-date timestamp seconds, active
+time offsets, and semantic segment integers. Binary numbers retain original precision.
+Loading never re-filters or simplifies the accepted GPS track. Map geometry respects
+stored IDs and never bridges a pause or outage. Ordered splits retain index, meters and
+fractional duration; pace/formatting is derived. No MapKit type is serialized.
 
-Views have light/dark/large-text previews; Home includes empty history and Plan
-includes no-plan previews. There are no backend data loads. LocationService is the implemented native service;
-repositories and permanent storage remain absent.
+RunStore owns one main-actor ModelContext with autosave disabled. Features receive an
+observable store rather than contexts/queries. Save encodes before insertion, explicitly
+saves, rolls back on error, and acknowledges only success. A retry uses the same UUID to
+avoid duplication. Deletion has a native destructive confirmation, explicitly saves, and
+cascades both payloads; observed summary history updates Home, History and Progress.
+
+Summary fetches never access the content relationship. Home totals, recent rows and
+Progress aggregation therefore never decode GPS tracks. Only selected Run Detail decodes
+whole-run payloads. Invalid summary rows are excluded with a visible count. Invalid,
+unsupported or missing route/split data leaves the valid summary usable with an honest
+unavailable message. Coordinates are never manufactured. Optional elevation remains
+unavailable/incomplete as recorded. Read failures show Retry and suppress misleading totals.
+
+Schema changes must introduce the next VersionedSchema and an explicit migration strategy,
+with migration tests using an existing on-disk store before shipping. This first production
+schema needs no speculative migration plan. Payload versions independently reject unknown
+formats safely. Container failures do not destroy existing user data.
+
+## Real statistics and prototype separation
+
+RunHistoryView sorts real persisted summaries newest first; UUID breaks equal-date ties.
+Home shows real current-week totals and recent activity, with an honest empty state.
+Progress groups summary meters by local calendar day into current week/month buckets,
+using Calendar intervals and date addition across DST. Future-dated entries and sample
+fixtures do not contribute to current-period totals. Work is linear in summaries plus
+calendar days, independent of route size. Comparisons use equivalent elapsed prior periods
+only when saved history spans them and both periods have real entries; no fake percentages.
+Records are the longest saved run and fastest original completed 1000-meter split. A 5K
+record is deferred until a qualifying result definition exists.
+
+PlanDemoData and WorkoutPresentation retain the fixed October 2026 training prototype.
+Home's sample-plan preview is explicitly separate from real activity. Profile retains a
+fictional sample identity and informational settings, while privacy/about explain local
+storage honestly. RunDemoData and ProgressDemoData remain useful test/preview fixtures;
+production Home/Progress/history never use them as user activity. Native charts provide
+exact daily text values, with text-only presentation at accessibility sizes.

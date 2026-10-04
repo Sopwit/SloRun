@@ -2,67 +2,67 @@ import SwiftUI
 import Charts
 
 struct ProgressView: View {
+    @Environment(RunStore.self) private var store
     @State private var period: ProgressPeriod = .week
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    private var summary: ProgressPeriodPresentation { ProgressDemoData.period(period) }
+    private var summary: RunPeriodSummary { RunStatistics.period(period, history: store.history) }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: SlorunSpacing.large) {
-                Label("Sample progress", systemImage: "info.circle").font(.body)
-                Picker("Period", selection: $period) {
-                    ForEach(ProgressPeriod.allCases, id: \.self) { period in
-                        Text(verbatim: period.title).tag(period)
+                RunStoreNotice()
+                if store.historyError == nil {
+                    Picker("Period", selection: $period) {
+                        ForEach(ProgressPeriod.allCases, id: \.self) { Text($0.title).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    .frame(minHeight: 44)
+                    Text("\(summary.start.formatted(date: .abbreviated, time: .omitted)) – \(summary.end.formatted(date: .abbreviated, time: .omitted))")
+                        .font(.headline)
+                    Text("\(summary.totalDistance.formatted(.number.precision(.fractionLength(2)))) km")
+                        .font(.largeTitle.weight(.bold)).monospacedDigit().accessibilityAddTraits(.isHeader)
+                    Text("\(summary.runs.count) saved \(summary.runs.count == 1 ? "run" : "runs") this \(period.title.lowercased())").font(.headline)
+                    if let prior = summary.comparisonDistance {
+                        Text("\((summary.totalDistance - prior).formatted(.number.sign(strategy: .always()).precision(.fractionLength(2)))) km vs saved runs in the equivalent prior period")
+                    } else {
+                        Text("More saved history is needed for a prior-period comparison.").foregroundStyle(.secondary)
+                    }
+                    if summary.runs.isEmpty {
+                        ContentUnavailableView("No runs this period", systemImage: "chart.bar",
+                                               description: Text("Completed Free Runs will build your progress. Sample workouts are excluded."))
+                    } else {
+                        Text("Distance · kilometers").font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
+                        if !dynamicTypeSize.isAccessibilitySize {
+                            Chart(summary.distances) { sample in
+                                BarMark(x: .value("Date", sample.date, unit: .day), y: .value("Distance (km)", sample.kilometers))
+                                    .foregroundStyle(SlorunTheme.accent)
+                            }
+                            .chartXAxis { AxisMarks(values: .stride(by: .day, count: period == .week ? 1 : 5)) { _ in AxisValueLabel(format: .dateTime.day()) } }
+                            .chartYAxisLabel("km")
+                            .frame(height: 180)
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel("Saved run distance chart")
+                            .accessibilityValue(Text("\(summary.totalDistance.formatted()) kilometers across \(summary.runs.count) runs. Daily distances are listed below."))
+                        }
+                        ForEach(summary.distances) { sample in
+                            Text("\(sample.date.formatted(.dateTime.month(.abbreviated).day())): \(sample.kilometers.formatted()) km")
+                        }
+                    }
+                    Text("Personal records").font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
+                    if let longest = RunStatistics.longestRun(store.history) {
+                        LabeledContent("Longest saved run", value: "\(longest.formatted(.number.precision(.fractionLength(2)))) km")
+                    } else { Text("Record a run to establish your longest distance.").foregroundStyle(.secondary) }
+                    if let fastest = RunStatistics.fastestKilometer(store.history) {
+                        LabeledContent("Fastest completed 1K split", value: RunSessionSnapshot.clock(Int(fastest.rounded())))
+                        Text("Uses recorded active split time.").font(.caption).foregroundStyle(.secondary)
+                    } else { Text("A completed kilometer split is needed for a 1K record.").foregroundStyle(.secondary) }
+                    Text("Recent activity").font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
+                    ForEach(Array(store.history.prefix(3))) { entry in
+                        NavigationLink { StoredRunDetailView(id: entry.id) } label: { RunSummaryRow(run: entry.snapshot).foregroundStyle(.primary) }
+                        Divider()
                     }
                 }
-                .pickerStyle(.segmented)
-                .frame(minHeight: 44)
-                Text("\(summary.start.formatted(date: .abbreviated, time: .omitted)) – \(summary.end.formatted(date: .abbreviated, time: .omitted))")
-                    .font(.headline)
-                Text("\(summary.totalDistance.formatted(.number.precision(.fractionLength(2)))) km")
-                    .font(.largeTitle.weight(.bold)).monospacedDigit().accessibilityAddTraits(.isHeader)
-                Text("\(summary.change.formatted(.number.sign(strategy: .always()).precision(.fractionLength(2)))) km vs previous period")
-                    .font(.headline)
-                Text(verbatim: summary.comparison).font(.body).foregroundStyle(.secondary)
-                Text("Distance · kilometers").font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
-                if !dynamicTypeSize.isAccessibilitySize {
-                    Chart(summary.distances) { sample in
-                        BarMark(x: .value("Date", sample.date, unit: .day), y: .value("Distance (km)", sample.kilometers))
-                            .foregroundStyle(SlorunTheme.accent)
-                    }
-                    .chartXAxis { AxisMarks(values: .stride(by: .day)) { _ in AxisValueLabel(format: .dateTime.day()) } }
-                    .chartYAxisLabel("km")
-                    .frame(height: 180)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("Sample distance chart")
-                    .accessibilityValue(Text("\(summary.totalDistance.formatted()) kilometers across \(summary.runs.count) runs. Daily distances are listed below."))
-                }
-                // Always offer the exact chart values as text, including zero-distance days.
-                VStack(alignment: .leading, spacing: SlorunSpacing.small) {
-                    ForEach(summary.distances) { sample in
-                        Text("\(sample.date.formatted(.dateTime.month(.abbreviated).day())): \(sample.kilometers.formatted()) km")
-                    }
-                }
-                .font(.body)
-                Text("\(summary.runs.count) runs this \(period.title.lowercased())")
-                    .font(.title2.weight(.semibold))
-                Text("Consistency builds one run at a time.").foregroundStyle(.secondary)
-                Text("Sample personal records").font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
-                ForEach(ProgressDemoData.records.indices, id: \.self) { index in
-                    VStack(alignment: .leading, spacing: SlorunSpacing.small) {
-                        Text(verbatim: ProgressDemoData.records[index].title).font(.headline)
-                        Text(verbatim: ProgressDemoData.records[index].value).font(.title2).monospacedDigit()
-                    }
-                    .accessibilityElement(children: .combine)
-                }
-                Text("Recent history").font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
-                ForEach(RunDemoData.recent.indices, id: \.self) { index in
-                    NavigationLink { RunDetailView(snapshot: RunDemoData.recent[index]) } label: {
-                        RunSummaryRow(run: RunDemoData.recent[index]).foregroundStyle(.primary)
-                    }
-                    Divider()
-                }
-                Text("All values are demonstration data. No analytics engine or real activity history is connected.").foregroundStyle(.secondary)
+                NavigationLink("Run History") { RunHistoryView() }.buttonStyle(.bordered)
             }
             .padding(SlorunSpacing.standard)
         }
@@ -71,6 +71,5 @@ struct ProgressView: View {
     }
 }
 
-#Preview { NavigationStack { ProgressView() }.tint(SlorunTheme.accent) }
-#Preview("Dark") { NavigationStack { ProgressView() }.preferredColorScheme(.dark).tint(SlorunTheme.accent) }
-#Preview("Large text") { NavigationStack { ProgressView() }.environment(\.dynamicTypeSize, .accessibility3) }
+#Preview { AppRootView() }
+#Preview("Dark • large") { AppRootView().preferredColorScheme(.dark).environment(\.dynamicTypeSize, .accessibility3) }
