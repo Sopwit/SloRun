@@ -4,6 +4,7 @@ import Observation
 @MainActor @Observable
 final class RunPreferences {
     @ObservationIgnored private let defaults: UserDefaults
+    var distanceUnit: DistanceUnit { didSet { defaults.set(distanceUnit.rawValue, forKey: "run.distanceUnit.v1") } }
     var autoPause: Bool { didSet { defaults.set(autoPause, forKey: "run.autoPause") } }
     var kilometerAlerts: Bool { didSet { defaults.set(kilometerAlerts, forKey: "run.kilometerAlerts") } }
     var defaultGoal: RunGoal {
@@ -15,6 +16,7 @@ final class RunPreferences {
     }
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        distanceUnit = DistanceUnit(rawValue: defaults.string(forKey: "run.distanceUnit.v1") ?? "") ?? .kilometers
         autoPause = defaults.bool(forKey: "run.autoPause")
         kilometerAlerts = defaults.object(forKey: "run.kilometerAlerts") as? Bool ?? true
         let goal = defaults.data(forKey: "run.defaultGoal.v1").flatMap { try? JSONDecoder().decode(RunGoal.self, from: $0) }

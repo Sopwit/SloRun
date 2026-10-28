@@ -70,6 +70,12 @@ nonisolated struct RunTracker {
         return result
     }
 
+    /// Read-only capture in the current process's clock domain. Never used to resume after relaunch.
+    func checkpoint(at now: RunInstant) -> RecordedRun? {
+        guard state != .preparing, let startedAt else { return nil }
+        return RecordedRun(startedAt: startedAt, endedAt: now.date, metrics: metrics(at: now), route: route, splits: splits)
+    }
+
     /// Never joins distance across missing/revoked/poor-quality location periods.
     mutating func interruptLocation() {
         if state == .running { elevationComplete = false }

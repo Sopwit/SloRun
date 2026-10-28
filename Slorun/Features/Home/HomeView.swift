@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct HomeView: View {
+    @Environment(\.distanceFormat) private var format
     @Environment(RunStore.self) private var store
     var openRun: () -> Void = {}
     private var week: RunPeriodSummary { RunStatistics.period(.week, history: store.history) }
@@ -18,11 +19,12 @@ struct HomeView: View {
                 }
                 .buttonStyle(SlorunPrimaryButtonStyle())
                 .accessibilityHint("Opens Run preparation. Does not start recording.")
+                RunRecoveryNotice()
                 RunStoreNotice()
                 if store.historyError == nil {
                     VStack(alignment: .leading, spacing: SlorunSpacing.medium) {
                         Text("This week").font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
-                        Text("\(week.totalDistance.formatted(.number.precision(.fractionLength(2)))) km")
+                        Text(format.distance(meters: week.totalDistance * 1000))
                             .font(.largeTitle.weight(.bold)).monospacedDigit()
                         Text("\(week.runs.count) saved \(week.runs.count == 1 ? "run" : "runs")")
                     }

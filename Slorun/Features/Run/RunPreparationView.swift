@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct RunPreparationView: View {
+    @Environment(RunCheckpointStore.self) private var recovery: RunCheckpointStore?
     @Environment(TrainingRunIntent.self) private var trainingIntent: TrainingRunIntent?
     @Environment(RunPreferences.self) private var preferences
     @State private var goal: RunGoal = .open
@@ -8,9 +9,9 @@ struct RunPreparationView: View {
     @Environment(RunStore.self) private var store
     private let mirror: WatchMirrorReceiver
     @State private var model: RunSessionModel
-    init(store: RunStore, mirror: WatchMirrorReceiver = .shared) {
+    init(store: RunStore, checkpoints: RunCheckpointStore? = nil, mirror: WatchMirrorReceiver = .shared) {
         self.mirror = mirror
-        _model = State(initialValue: RunSessionModel(store: store, canStart: { !mirror.state.blocksPhoneStart }))
+        _model = State(initialValue: RunSessionModel(store: store, checkpoints: checkpoints, canStart: { !mirror.state.blocksPhoneStart }))
     }
     @State private var presentsSession = false
     @Environment(\.scenePhase) private var scenePhase
@@ -19,6 +20,7 @@ struct RunPreparationView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: SlorunSpacing.large) {
+                RunRecoveryNotice()
                 if let title = trainingIntent?.title {
                     Text("Planned: \(title)").font(.headline)
                     Text("Saving does not automatically complete this workout. Confirm the association after saving.")
@@ -67,9 +69,9 @@ struct RunPreparationView: View {
                     presentsSession = model.state == .countdown
                 } label: { Label("Start Run", systemImage: "play.fill") }
                 .buttonStyle(SlorunPrimaryButtonStyle())
-                .disabled(model.readiness != .ready || mirror.state.blocksPhoneStart)
+                .disabled(model.readiness != .ready || mirror.state.blocksPhoneStart || recovery?.blocksNewRun == true)
                 .accessibilityHint("Recording starts after the countdown when GPS is ready.")
-                Text("Finish your run to save it. An unfinished recording is not recovered after app termination.")
+                Text("Finish your run to save it. If interrupted, the latest checkpoint may be available for review only; recording cannot continue after termination.")
                     .font(.body).foregroundStyle(.secondary)
                 NavigationLink("Run History") { RunHistoryView() }.buttonStyle(.bordered)
                 if let completed = store.history.first {

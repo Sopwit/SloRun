@@ -1,10 +1,15 @@
 import SwiftUI
 
 struct AppRootView: View {
+    @State private var profile: LocalProfileStore
+    @State private var recovery: RunCheckpointStore
     @State private var trainingIntent = TrainingRunIntent()
     @State private var preferences = RunPreferences()
     @State private var storage: RunStorage
     init(store: RunStore? = nil) {
+        let isolated = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil || NSClassFromString("XCTestCase") != nil || ProcessInfo.processInfo.environment["XCODE_RUNNING_FOR_PREVIEWS"] == "1"
+        _profile = State(initialValue: LocalProfileStore(transient: isolated))
+        _recovery = State(initialValue: RunCheckpointStore(transient: isolated))
         _storage = State(initialValue: RunStorage(store: store, inMemory: true))
     }
     @Environment(\.scenePhase) private var scenePhase
@@ -19,7 +24,7 @@ struct AppRootView: View {
                 NavigationStack { PlanView() }
                     .tabItem { Label(AppTab.plan.title, systemImage: AppTab.plan.systemImage) }
                     .tag(AppTab.plan)
-                NavigationStack { RunPreparationView(store: store) }
+                NavigationStack { RunPreparationView(store: store, checkpoints: recovery) }
                     .tabItem { Label(AppTab.run.title, systemImage: AppTab.run.systemImage) }
                     .tag(AppTab.run)
                 NavigationStack { ProgressView() }
@@ -33,6 +38,9 @@ struct AppRootView: View {
             .environment(store)
             .environment(preferences)
             .environment(trainingIntent)
+            .environment(profile)
+            .environment(recovery)
+            .environment(\.distanceFormat, DistanceFormat(unit: preferences.distanceUnit))
             .onChange(of: trainingIntent.requestID) { _, _ in selection = .run }
             .onChange(of: scenePhase) { _, phase in if phase == .active { store.refresh() } }
         } else { StorageUnavailableView(retry: storage.retry) }

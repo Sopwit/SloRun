@@ -2,6 +2,7 @@ import SwiftUI
 import Charts
 
 struct ProgressView: View {
+    @Environment(\.distanceFormat) private var format
     @Environment(RunStore.self) private var store
     @State private var period: ProgressPeriod = .week
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -28,12 +29,12 @@ struct ProgressView: View {
                     .frame(minHeight: 44)
                     Text("\(summary.start.formatted(date: .abbreviated, time: .omitted)) – \(summary.end.formatted(date: .abbreviated, time: .omitted))")
                         .font(.headline)
-                    Text("\(summary.totalDistance.formatted(.number.precision(.fractionLength(2)))) km")
+                    Text(format.distance(meters: summary.totalDistance * 1000))
                         .font(.largeTitle.weight(.bold)).monospacedDigit().accessibilityAddTraits(.isHeader)
                     Text("\(summary.runs.count) saved \(summary.runs.count == 1 ? "run" : "runs") this \(period.title.lowercased())").font(.headline)
                     Text("Active duration: \(RunSessionSnapshot.clock(Int(min(Double(Int.max / 2), summary.runs.reduce(0) { $0 + ($1.snapshot.recordedRun?.metrics.activeSeconds ?? 0) }))))")
                     if let prior = summary.comparisonDistance {
-                        Text("\((summary.totalDistance - prior).formatted(.number.sign(strategy: .always()).precision(.fractionLength(2)))) km vs saved runs in the equivalent prior period")
+                        Text("\(format.number(meters: (summary.totalDistance - prior) * 1000, signed: true)) \(format.unit.symbol) vs saved runs in the equivalent prior period")
                     } else {
                         Text("More saved history is needed for a prior-period comparison.").foregroundStyle(.secondary)
                     }
@@ -41,26 +42,26 @@ struct ProgressView: View {
                         ContentUnavailableView("No runs this period", systemImage: "chart.bar",
                                                description: Text("Completed Free Runs will build your progress. Sample workouts are excluded."))
                     } else {
-                        Text("Distance · kilometers").font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
+                        Text("Distance · \(format.unit.title.lowercased())").font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
                         if !dynamicTypeSize.isAccessibilitySize {
                             Chart(summary.distances) { sample in
-                                BarMark(x: .value("Date", sample.date, unit: .day), y: .value("Distance (km)", sample.kilometers))
+                                BarMark(x: .value("Date", sample.date, unit: .day), y: .value("Distance", format.value(meters: sample.kilometers * 1000)))
                                     .foregroundStyle(SlorunTheme.accent)
                             }
                             .chartXAxis { AxisMarks(values: .stride(by: .day, count: period == .week ? 1 : 5)) { _ in AxisValueLabel(format: .dateTime.day()) } }
-                            .chartYAxisLabel("km")
+                            .chartYAxisLabel(format.unit.symbol)
                             .frame(height: 180)
                             .accessibilityElement(children: .ignore)
                             .accessibilityLabel("Saved run distance chart")
-                            .accessibilityValue(Text("\(summary.totalDistance.formatted()) kilometers across \(summary.runs.count) runs. Daily distances are listed below."))
+                            .accessibilityValue(Text("\(format.distance(meters: summary.totalDistance * 1000)) across \(summary.runs.count) runs. Daily distances are listed below."))
                         }
                         ForEach(summary.distances) { sample in
-                            Text("\(sample.date.formatted(.dateTime.month(.abbreviated).day())): \(sample.kilometers.formatted()) km")
+                            Text("\(sample.date.formatted(.dateTime.month(.abbreviated).day())): \(format.distance(meters: sample.kilometers * 1000))")
                         }
                     }
                     Text("Personal records").font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
                     if let longest = RunStatistics.longestRun(store.history) {
-                        LabeledContent("Longest saved run", value: "\(longest.formatted(.number.precision(.fractionLength(2)))) km")
+                        LabeledContent("Longest saved run", value: format.distance(meters: longest * 1000))
                     } else { Text("Record a run to establish your longest distance.").foregroundStyle(.secondary) }
                     if let fastest = RunStatistics.fastestKilometer(store.history) {
                         LabeledContent("Fastest completed 1K split", value: RunSessionSnapshot.clock(Int(fastest.rounded())))

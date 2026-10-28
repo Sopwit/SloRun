@@ -22,7 +22,7 @@ struct TrainingWorkoutDetailView: View {
                 if workout.kind == .rest { Section { Text("No run required. Rest days do not count as completed running workouts.") } }
                 else {
                     Section {
-                        Text("Suggested comfortable effort, with no pace requirement. You may shorten or skip this workout. Linking a run records participation, not achievement of the suggested target.")
+                        Text("5K/10K names describe a goal; these suggested durations do not guarantee that distance. Suggested comfortable effort, with no pace requirement. You may shorten or skip this workout. Linking a run records participation, not achievement of the suggested target.")
                         if let runID = workout.runID, store.training.validRunIDs.contains(runID) {
                             NavigationLink("View Associated Run") { StoredRunDetailView(id: runID) }
                             Button("Remove Association", role: .destructive) { remove = true }
@@ -93,7 +93,7 @@ struct TrainingAdherenceSection: View {
             let runs = Set(store.history.map(\.id))
             let scheduled = plan.workouts.filter { $0.kind != .rest }
             let completed = plan.completed(validRunIDs: runs, now: now)
-            Text("\(completed) of \(scheduled.count) scheduled workouts completed")
+            Text("\(completed) of \(scheduled.count) scheduled workouts linked to saved runs")
             SwiftUI.ProgressView(value: Double(completed), total: Double(max(1, scheduled.count)))
                 .accessibilityLabel("Plan adherence").accessibilityValue("\(completed) of \(scheduled.count)")
             ForEach(1...plan.configuration.weeks, id: \.self) { week in

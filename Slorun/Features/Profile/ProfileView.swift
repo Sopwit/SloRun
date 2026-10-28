@@ -1,61 +1,127 @@
 import SwiftUI
+import PhotosUI
 
 struct ProfileView: View {
     @Environment(RunStore.self) private var store
-    private let runner = ProfileDemoData.runner
-
+    @Environment(LocalProfileStore.self) private var profile
+    @Environment(RunPreferences.self) private var preferences
+    @State private var editing = false
     var body: some View {
+        @Bindable var preferences = preferences
         List {
-            Section("Runner") {
-                Label(runner.name, systemImage: "person.crop.circle").font(.headline)
-                Text("Sample profile. These are not your personal settings.").foregroundStyle(.secondary)
-            }
-            Section("Goals · sample") {
-                LabeledContent("Weekly distance", value: String(localized: "\(runner.weeklyGoalKilometers.formatted()) km"))
-                LabeledContent("Training goal", value: runner.trainingGoal)
+            Section("Local profile") {
+                if let issue = profile.issue {
+                    Text(issue); Button("Retry Profile") { profile.reload() }
+                } else if let value = profile.profile {
+                    ProfilePortrait(data: value.photoJPEG)
+                    Text(value.displayName ?? String(localized: "Your local profile")).font(.headline)
+                    Button("Edit Profile") { editing = true }
+                } else {
+                    ContentUnavailableView("No profile yet", systemImage: "person.crop.circle", description: Text("A name and photo are optional. No account is needed to run."))
+                    Button("Create Profile") { editing = true }
+                }
             }
             Section("Preferences") {
+                Picker("Distance units", selection: $preferences.distanceUnit) {
+                    ForEach(DistanceUnit.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
                 NavigationLink("Running Settings") { RunningSettingsView() }
-                LabeledContent("Units", value: runner.units)
-                Text("The prototype uses kilometers. Unit selection will arrive later.").foregroundStyle(.secondary)
+                Text("Display units only. Stored meters, duration goals and kilometer splits stay unchanged.").font(.footnote)
                 LabeledContent("Appearance", value: "Follows system")
             }
             Section("Connections") {
                 NavigationLink("Apple Watch") { WatchCompanionView(receiver: .shared) }
-                NavigationLink {
-                    HealthSettingsView(health: store.health)
-                } label: {
+                NavigationLink { HealthSettingsView(health: store.health) } label: {
                     VStack(alignment: .leading, spacing: SlorunSpacing.small) {
                         Label("Apple Health", systemImage: "heart")
-                        Text("Export saved runs").font(.body).foregroundStyle(.secondary)
+                        Text("Export saved runs").foregroundStyle(.secondary)
                     }
                 }
             }
-            Section("Gear · sample") { LabeledContent("Running shoes", value: runner.shoes) }
             Section("Privacy & App") {
                 NavigationLink("Privacy") {
                     List {
                         Section("Your data") {
-                            Text("Completed Free Runs and their GPS routes are stored locally on this iPhone. Training plans and profile information remain sample data.")
-                            Text("Slorun records your location only after you enable GPS in Run. Ongoing runs use location in the background. Completed runs are saved locally and can be deleted from Run History. Unfinished runs remain in memory only. Apple Health export is optional. Slorun checks only its own exported workouts and routes for safe retries. No data is sent to a backend. Deleting a run from Slorun does not delete its Apple Health copy.")
+                            Text("Runs, GPS routes and training plans are stored locally on this iPhone. Your optional name and photo stay in Slorun's private storage. Selected photos are resized and re-encoded without their original metadata; Slorun does not write to your photo library.")
+                            Text("Profile and interrupted-run checkpoint files are excluded from backups. Display preferences use local device settings. No profile data is sent to a backend.")
+                            Text("Location starts only after you enable GPS. Ongoing runs can use location in the background. Bounded checkpoints may preserve part of an interrupted run for review; they do not resume recording or export to Health after relaunch. Completed runs can be deleted from Run History. Apple Health export is optional; deleting a Slorun run does not delete its Health copy.")
                         }
                     }.navigationTitle("Privacy")
                 }
                 NavigationLink("About Slorun") {
-                    List {
-                        Section {
-                            Text("Slorun").font(.title.weight(.bold))
-                            Text("Minimal while running. Detailed after running.")
-                            Text("A native iPhone running app with outdoor GPS tracking. Live and completed routes use Apple Maps. Completed runs are saved on this iPhone with SwiftData.").foregroundStyle(.secondary)
-                            if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String {
-                                LabeledContent("Version", value: version)
-                            }
-                        }
-                    }.navigationTitle("About Slorun")
+                    List { Section {
+                        Text("Slorun").font(.title.weight(.bold))
+                        Text("Minimal while running. Detailed after running.")
+                        Text("Native iPhone GPS recording, local history and suggested training schedules. No account required.")
+                        if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String { LabeledContent("Version", value: version) }
+                    } }.navigationTitle("About Slorun")
                 }
             }
         }
         .navigationTitle("Profile")
+        .sheet(isPresented: $editing) { NavigationStack { ProfileEditorView() } }
+    }
+}
+struct ProfilePortrait: View {
+    let data: Data?
+    var body: some View {
+        Group {
+            if let data, let image = UIImage(data: data) { Image(uiImage: image).resizable().scaledToFill() }
+            else { Image(systemName: "person.crop.circle").resizable().scaledToFit().foregroundStyle(.secondary) }
+        }
+        .frame(width: 88, height: 88).clipShape(Circle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(data == nil ? "No profile photo" : "Local profile photo")
+    }
+}
+struct ProfileEditorView: View {
+    @Environment(LocalProfileStore.self) private var profile
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = ""
+    @State private var photo: Data?
+    @State private var selectedPhoto: PhotosPickerItem?
+    @State private var loadingPhoto = false
+    @State private var error: String?
+    @FocusState private var nameFocused: Bool
+    var body: some View {
+        Form {
+            Section("Optional profile details") {
+                TextField("Display name (optional)", text: $name)
+                    .textContentType(.nickname).textInputAutocapitalization(.words)
+                    .focused($nameFocused).submitLabel(.done).onSubmit { nameFocused = false }
+                    .accessibilityHint("At most 60 characters. Stored only on this iPhone.")
+                Text("\(name.count) of 60 characters").font(.caption)
+                ProfilePortrait(data: photo)
+                PhotosPicker(selection: $selectedPhoto, matching: .images, photoLibrary: .shared()) {
+                    Label("Choose Photo", systemImage: "photo") .frame(minHeight: 44)
+                }.disabled(loadingPhoto)
+                if loadingPhoto { SwiftUI.ProgressView("Preparing photo…") }
+                if photo != nil { Button("Remove Photo", role: .destructive) { photo = nil; selectedPhoto = nil }.frame(minHeight: 44) }
+                Text("Optional. Selected images up to 10 MB are resized to at most 512 pixels and stored as a JPEG up to 400 KB without original photo metadata. Changes apply only when saved.").font(.footnote).foregroundStyle(.secondary)
+            }
+            if let error { Section { Text(error).foregroundStyle(.red).accessibilityAddTraits(.isStaticText) } }
+        }
+        .navigationTitle("Edit Profile")
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Save") {
+                    do { try profile.save(name: name, photo: photo); dismiss() }
+                    catch { self.error = error.localizedDescription }
+                }.disabled(loadingPhoto || name.count > 60)
+            }
+            ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("Done") { nameFocused = false } }
+        }
+        .onAppear { name = profile.profile?.displayName ?? ""; photo = profile.profile?.photoJPEG }
+        .task(id: selectedPhoto) {
+            guard let selectedPhoto else { return }
+            loadingPhoto = true
+            defer { loadingPhoto = false }
+            do {
+                guard let data = try await selectedPhoto.loadTransferable(type: Data.self), !Task.isCancelled else { return }
+                photo = try LocalProfileStore.preparePhoto(data); error = nil
+            } catch { self.error = "Photo could not be prepared. Choose an image up to 10 MB or continue without a photo." }
+        }
     }
 }
 

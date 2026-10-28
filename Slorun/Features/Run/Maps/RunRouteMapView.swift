@@ -3,9 +3,11 @@ import SwiftUI
 
 struct RunRouteMapView: View {
     let route: RunRouteGeometry
+    var checkpoint = false
     var live = false
     var paused = false
     var trackingMessage: String?
+    @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var position: MapCameraPosition = .automatic
     @State private var following = true
@@ -26,7 +28,7 @@ struct RunRouteMapView: View {
                     ForEach(route.segments) { segment in
                         if segment.coordinates.count >= 2 {
                             MapPolyline(coordinates: segment.coordinates)
-                                .stroke(SlorunTheme.accent, style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
+                                .stroke(SlorunTheme.accent, style: StrokeStyle(lineWidth: contrast == .increased ? 7 : 5, lineCap: .round, lineJoin: .round))
                         }
                     }
                     if live, let latest = route.latest {
@@ -44,10 +46,10 @@ struct RunRouteMapView: View {
                         .annotationTitles(.hidden)
                     } else if route.pointCount >= 2, let first = route.first, let last = route.latest {
                         if first.latitude == last.latitude && first.longitude == last.longitude {
-                            Marker("Run start and finish", systemImage: "flag.checkered", coordinate: first)
+                            Marker(checkpoint ? "First and last retained checkpoint position" : "Run start and finish", systemImage: "flag.checkered", coordinate: first)
                         } else {
-                            Marker("Run start", systemImage: "play.fill", coordinate: first).tint(SlorunTheme.accent)
-                            Marker("Run finish", systemImage: "flag.checkered", coordinate: last).tint(.orange)
+                            Marker(checkpoint ? "First retained checkpoint position" : "Run start", systemImage: "play.fill", coordinate: first).tint(SlorunTheme.accent)
+                            Marker(checkpoint ? "Last accepted checkpoint position" : "Run finish", systemImage: "flag.checkered", coordinate: last).tint(.orange)
                         }
                     }
                 }
@@ -55,8 +57,9 @@ struct RunRouteMapView: View {
                 .mapStyle(.standard(elevation: .flat, pointsOfInterest: .excludingAll, showsTraffic: false))
                 .mapControlVisibility(.hidden)
                 .clipShape(RoundedRectangle(cornerRadius: SlorunRadius.prominent))
-                .accessibilityLabel(live ? "Live recorded route map" : "Completed recorded route map")
+                .accessibilityLabel(checkpoint ? "Interrupted checkpoint route map" : (live ? "Live recorded route map" : "Completed recorded route map"))
                 .accessibilityValue(route.summary)
+                .accessibilityHint("Route gaps are not connected. A text route summary follows the map.")
                 .onMapCameraChange(frequency: .onEnd) { context in
                     if live, context.camera.distance.isFinite, context.camera.distance > 0,
                        abs(cameraDistance - context.camera.distance) > 0.5 {
@@ -122,12 +125,14 @@ struct RunRouteMapView: View {
 
 struct CompletedRunMapView: View {
     @State private var route: RunRouteGeometry
+    let checkpoint: Bool
 
-    init(points: [RunTrackPoint]) {
+    init(points: [RunTrackPoint], checkpoint: Bool = false) {
+        self.checkpoint = checkpoint
         _route = State(initialValue: RunRouteGeometry(points: points))
     }
 
     var body: some View {
-        RunRouteMapView(route: route)
+        RunRouteMapView(route: route, checkpoint: checkpoint)
     }
 }

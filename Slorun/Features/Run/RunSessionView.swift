@@ -2,6 +2,7 @@ import SwiftUI
 import UIKit
 
 struct RunSessionView: View {
+    @Environment(\.distanceFormat) private var format
     let model: RunSessionModel
     var dismissSession: () -> Void = {}
     @Environment(\.scenePhase) private var scenePhase
@@ -61,6 +62,7 @@ struct RunSessionView: View {
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { model.foreground() }
+            else if phase == .background { model.background() }
         }
         .onAppear { statusFocused = true }
         .onChange(of: model.state) { _, state in
@@ -165,6 +167,7 @@ struct RunSessionView: View {
                 Text("Steady movement with good GPS can resume your run. You can also tap Resume.")
                     .font(.body).foregroundStyle(.secondary)
             }
+            if let issue = model.checkpointIssue { Text(issue).font(.body).foregroundStyle(.secondary) }
             if let event = model.recentMilestone {
                 Label("Kilometer \(event.id) completed", systemImage: "flag.checkered")
                     .font(.headline).accessibilityAddTraits(.updatesFrequently)
@@ -183,8 +186,8 @@ struct RunSessionView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: SlorunSpacing.large) {
                 status
-                RunMetricView(title: "Current Pace", value: model.snapshot.currentPace, unit: "minutes per kilometer", prominent: true)
-                RunMetricView(title: "Distance", value: model.snapshot.distance, unit: "kilometers")
+                RunMetricView(title: "Current Pace", value: format.pace(secondsPerKilometer: model.tracker.metrics(at: model.displayInstant).currentPaceSecondsPerKilometer), unit: LocalizedStringKey(format.unit.paceDescription), prominent: true)
+                RunMetricView(title: "Distance", value: format.number(meters: model.snapshot.distanceKilometers * 1000), unit: LocalizedStringKey(format.unit.title.lowercased()))
                 RunMetricView(title: "Elapsed Time", value: model.snapshot.elapsedTime, unit: "minutes and seconds")
                 if model.options.goal != .open {
                     RunGoalStatusView(goal: model.options.goal, progress: model.goalProgress)

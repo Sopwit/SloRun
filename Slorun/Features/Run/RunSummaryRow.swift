@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct RunSummaryRow: View {
+    @Environment(\.distanceFormat) private var format
     let run: RunSessionSnapshot
 
     var body: some View {
@@ -8,10 +9,10 @@ struct RunSummaryRow: View {
             Text(run.isSample ? "Sample Free Run" : "Free Run").font(.headline)
             Text(run.date, format: .dateTime.month(.abbreviated).day().year())
                 .font(.subheadline).foregroundStyle(.secondary)
-            Text("\(run.distance) km • \(run.elapsedTime) • \(run.averagePace) min/km")
+            Text("\(format.distance(meters: run.distanceKilometers * 1000)) • \(run.elapsedTime) • \(format.pace(secondsPerKilometer: run.actualAveragePace)) \(format.unit.paceSymbol)")
                 .font(.body).monospacedDigit()
             if let goal = run.goal {
-                Text(goal.title).font(.subheadline).foregroundStyle(.secondary)
+                Text(format.goalTitle(goal)).font(.subheadline).foregroundStyle(.secondary)
                 if let progress = run.goalProgress {
                     Text(progress.reached ? "Goal reached" : "Goal not reached")
                         .font(.subheadline).foregroundStyle(.secondary)

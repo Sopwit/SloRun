@@ -10,7 +10,7 @@ struct RunningSettingsView: View {
                 Text("Pause after sustained stillness with good GPS. Steady movement can resume the run; Resume always works manually. Slow movement or noisy GPS may delay detection.")
                     .foregroundStyle(.secondary)
                 Toggle("Kilometer notifications", isOn: $preferences.kilometerAlerts)
-                Text("A brief on-screen notice, haptic when available, and VoiceOver announcement after each completed kilometer. No audio coaching.")
+                Text("A brief on-screen notice, haptic when available, and VoiceOver announcement after each completed kilometer. These remain kilometer events when display units are miles. No audio coaching.")
                     .foregroundStyle(.secondary)
             } footer: { Text("Changes apply to the next run. Auto-pause is off by default.") }
             Section("Default goal") { RunGoalEditor(goal: $preferences.defaultGoal) }
@@ -24,6 +24,7 @@ struct RunningSettingsView: View {
 }
 
 struct RunGoalEditor: View {
+    @Environment(\.distanceFormat) private var format
     @Binding var goal: RunGoal
     var body: some View {
         Picker("Goal", selection: Binding(get: { goal.kind }, set: { kind in
@@ -40,8 +41,10 @@ struct RunGoalEditor: View {
         if case .distance(let meters) = goal {
             Stepper(value: Binding(get: { meters / 1000 }, set: { goal = .distance(meters: $0 * 1000) }),
                     in: 0.5...100, step: 0.5) {
-                Text("\((meters / 1000).formatted()) km")
-            }.accessibilityLabel("Distance goal, \((meters / 1000).formatted()) kilometers")
+                Text(format.distance(meters: meters))
+            }.accessibilityLabel("Distance goal")
+            .accessibilityValue(format.distance(meters: meters))
+            Text("Adjustments remain 500 meters; changing display units never changes the selected target.").font(.footnote).foregroundStyle(.secondary)
         } else if case .duration(let seconds) = goal {
             Stepper(value: Binding(get: { seconds / 60 }, set: { goal = .duration(seconds: $0 * 60) }),
                     in: 1...720, step: 1) {
@@ -53,6 +56,7 @@ struct RunGoalEditor: View {
 }
 
 struct RunGoalStatusView: View {
+    @Environment(\.distanceFormat) private var format
     let goal: RunGoal?
     let progress: RunGoalProgress?
     var issue: String? = nil
@@ -60,13 +64,13 @@ struct RunGoalStatusView: View {
         VStack(alignment: .leading, spacing: SlorunSpacing.small) {
             if let issue { Text(issue).foregroundStyle(.secondary) }
             else if let goal {
-                Text(goal.title).font(.headline)
+                Text(format.goalTitle(goal)).font(.headline)
                 if let progress {
                     SwiftUI.ProgressView(value: progress.fraction)
                         .accessibilityLabel("Goal progress")
-                        .accessibilityValue(progress.detail)
+                        .accessibilityValue(format.goalDetail(progress))
                     Text(progress.reached ? "Goal reached" : "Goal in progress")
-                    Text(progress.detail).foregroundStyle(.secondary).monospacedDigit()
+                    Text(format.goalDetail(progress)).foregroundStyle(.secondary).monospacedDigit()
                 } else { Text("No target · run at your own pace").foregroundStyle(.secondary) }
             } else { Text("No goal recorded").foregroundStyle(.secondary) }
         }

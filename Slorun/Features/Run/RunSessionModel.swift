@@ -19,6 +19,7 @@ final class RunSessionModel {
     private(set) var saveState: SaveState = .notSaved
     @ObservationIgnored private let store: (any RunSaving)?
     @ObservationIgnored private let canStart: @MainActor () -> Bool
+    @ObservationIgnored private let checkpoints: RunCheckpointStore?
     @ObservationIgnored private var pendingSaveID: UUID?
 
     enum Readiness: Equatable {
@@ -71,7 +72,8 @@ final class RunSessionModel {
     @ObservationIgnored private var readinessSample: LocationSample?
     @ObservationIgnored private var checkingGPS = false
 
-    init(location: (any RunLocationSource)? = nil, store: (any RunSaving)? = nil, canStart: @escaping @MainActor () -> Bool = { true }, clock: @escaping @MainActor () -> RunInstant = RunInstant.clock()) {
+    init(location: (any RunLocationSource)? = nil, store: (any RunSaving)? = nil, checkpoints: RunCheckpointStore? = nil, canStart: @escaping @MainActor () -> Bool = { true }, clock: @escaping @MainActor () -> RunInstant = RunInstant.clock()) {
+        self.checkpoints = checkpoints
         self.canStart = canStart
         self.store = store
         self.location = location ?? LocationService()
@@ -145,7 +147,9 @@ final class RunSessionModel {
         location.startUpdates(background: false)
         refresh()
     }
-    func refresh() { displayInstant = clock() }
+    func refresh() { displayInstant = clock(); captureCheckpoint() }
+    func background() { refresh(); captureCheckpoint(force: true) }
+    var checkpointIssue: String? { checkpoints?.issue }
     func foreground() { location.refreshAuthorization(); refresh() }
     func leavePreparation() {
         guard state == .preparing else { return }
@@ -179,6 +183,7 @@ final class RunSessionModel {
                     }
                 }
             } else { autoPausePolicy.invalidate() }
+            captureCheckpoint()
         } else if state == .paused, pauseReason == .automatic, options.autoPause {
             guard location.authorization == .precise, location.issue == nil else {
                 autoPausePolicy.invalidate(); resumeProbe = nil; return
@@ -196,7 +201,7 @@ final class RunSessionModel {
 
     func start() {
         refresh()
-        guard state == .preparing, readiness == .ready, canStart() else { return }
+        guard state == .preparing, readiness == .ready, canStart(), checkpoints?.blocksNewRun != true else { return }
         tracker = RunTracker()
         routeGeometry = RunRouteGeometry()
         milestones = []; deliveredMilestones = 0; resumeProbe = nil; pauseReason = .manual
@@ -211,12 +216,14 @@ final class RunSessionModel {
             countdownStep = next
         } else {
             refresh()
-            guard readiness == .ready, canStart() else { cancelCountdown(); return }
+            guard readiness == .ready, canStart(), checkpoints?.blocksNewRun != true else { cancelCountdown(); return }
+            pendingSaveID = UUID()
             tracker.start(at: displayInstant)
             autoPausePolicy.reset(at: displayInstant)
             location.setMovementMonitoring(options.autoPause)
             location.startUpdates(background: true)
             state = .active
+            captureCheckpoint(force: true)
         }
     }
     func cancelCountdown() {
@@ -236,6 +243,7 @@ final class RunSessionModel {
         state = .paused
         resumeProbe = nil
         autoPausePolicy.invalidate()
+        captureCheckpoint(force: true)
         // Existing native GPS stays alive. Paused probes cannot accumulate distance or route points.
     }
     func resume() {
@@ -245,14 +253,17 @@ final class RunSessionModel {
         autoPausePolicy.reset(at: displayInstant)
         resumeProbe = nil
         state = .active
+        captureCheckpoint(force: true)
     }
     func requestFinish() {
         guard state == .paused else { return }
         state = .finishConfirmation
+        captureCheckpoint(force: true)
     }
     func continueRun() {
         guard state == .finishConfirmation else { return }
         state = .paused
+        captureCheckpoint(force: true)
     }
     func finish() {
         guard state == .finishConfirmation else { return }
@@ -265,7 +276,8 @@ final class RunSessionModel {
         checkingGPS = false
         readinessSample = nil
         state = .completed
-        pendingSaveID = UUID()
+        if pendingSaveID == nil { pendingSaveID = UUID() }
+        captureCheckpoint(force: true)
         retrySave()
     }
     func retrySave() {
@@ -281,6 +293,7 @@ final class RunSessionModel {
             let savedID = try store.save(snapshot, id: id)
             lastCompletedSnapshot?.storedID = savedID
             saveState = .saved(savedID)
+            try? checkpoints?.clearAfterSave(sessionID: savedID)
             if let localStore = store as? RunStore {
                 // Local save has been acknowledged before any external export starts.
                 Task { await localStore.health.export(savedID, store: localStore, automatic: true) }
@@ -288,6 +301,22 @@ final class RunSessionModel {
         } catch {
             saveState = .failed("Your run could not be saved. It remains in memory. Keep Slorun open, check available device storage, and retry.")
         }
+    }
+    private func captureCheckpoint(force: Bool = false) {
+        guard let checkpoints, let id = pendingSaveID,
+              [.active, .paused, .finishConfirmation, .completed].contains(state),
+              checkpoints.shouldWrite(at: displayInstant.seconds, force: force) else { return }
+        if case .saved = saveState { return }
+        guard let run = tracker.checkpoint(at: displayInstant) else { return }
+        let phase: RunCheckpoint.Phase
+        switch state {
+        case .active: phase = .active
+        case .paused: phase = pauseReason == .automatic ? .pausedAutomatic : .pausedManual
+        case .finishConfirmation: phase = .finishConfirmation
+        default: phase = .finishedPendingSave
+        }
+        do { try checkpoints.write(RunCheckpoint(sessionID: id, phase: phase, run: run, goal: options.goal), at: displayInstant.seconds) }
+        catch { /* CheckpointStore retains a visible issue. Recording/local save remain authoritative. */ }
     }
     func reset() {
         guard state == .completed else { return }

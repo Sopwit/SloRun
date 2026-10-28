@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct RunDetailView: View {
+    @Environment(\.distanceFormat) private var format
     let snapshot: RunSessionSnapshot
     var done: (() -> Void)? = nil
 
@@ -13,8 +14,8 @@ struct RunDetailView: View {
                 Text(snapshot.isSample ? "Demonstration data only. This activity was not recorded or saved." : (snapshot.storedID != nil ? "Saved locally on this iPhone." : "Not saved. This completed run remains in memory only."))
                     .font(.body).foregroundStyle(.secondary)
                 if let id = snapshot.storedID { HealthRunStatusView(id: id) }
-                RunMetricView(title: "Distance", value: snapshot.distance, unit: "kilometers", prominent: true)
-                RunMetricView(title: "Average Pace", value: snapshot.averagePace, unit: "minutes per kilometer")
+                RunMetricView(title: "Distance", value: format.number(meters: snapshot.distanceKilometers * 1000), unit: LocalizedStringKey(format.unit.title.lowercased()), prominent: true)
+                RunMetricView(title: "Average Pace", value: format.pace(secondsPerKilometer: snapshot.actualAveragePace), unit: LocalizedStringKey(format.unit.paceDescription))
                 RunMetricView(title: "Duration", value: snapshot.elapsedTime, unit: "minutes and seconds")
                 if let heartRate = snapshot.heartRate {
                     RunMetricView(title: "Heart Rate", value: heartRate.formatted(), unit: "beats per minute")
@@ -40,15 +41,15 @@ struct RunDetailView: View {
                     else if snapshot.splits.isEmpty { Text("No completed kilometer splits.").foregroundStyle(.secondary) }
                     ForEach(snapshot.splits) { split in
                         VStack(alignment: .leading, spacing: SlorunSpacing.extraSmall) {
-                            Text("Split \(split.id) • \(split.distanceKilometers.formatted()) km").font(.headline)
-                            Text("Time: \(RunSessionSnapshot.clock(split.durationSeconds)) • Pace: \(split.pace) min/km")
+                            Text("Kilometer split \(split.id) · \(format.distance(meters: split.distanceKilometers * 1000))").font(.headline)
+                            Text("Time: \(RunSessionSnapshot.clock(split.durationSeconds)) • Pace: \(format.pace(secondsPerKilometer: Double(split.durationSeconds) / split.distanceKilometers)) \(format.unit.paceSymbol)")
                                 .monospacedDigit()
                         }
                         .accessibilityElement(children: .combine)
                     }
                 }
                 section("Pace") {
-                    Text("Average pace: \(snapshot.averagePace) min/km")
+                    Text("Average pace: \(format.pace(secondsPerKilometer: snapshot.actualAveragePace)) \(format.unit.paceSymbol)")
                     Text("Pace trend visualization is not available yet.").foregroundStyle(.secondary)
                 }
                 section("Heart Rate") {

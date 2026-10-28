@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct RunCompletionView: View {
+    @Environment(\.distanceFormat) private var format
     @Environment(TrainingRunIntent.self) private var trainingIntent: TrainingRunIntent?
     let snapshot: RunSessionSnapshot
     var saveState: RunSessionModel.SaveState = .notSaved
@@ -37,8 +38,8 @@ struct RunCompletionView: View {
                         Text("Run not saved yet").foregroundStyle(.secondary)
                     }
                 }
-                RunMetricView(title: "Distance", value: snapshot.distance, unit: "kilometers", prominent: true)
-                RunMetricView(title: "Average Pace", value: snapshot.averagePace, unit: "minutes per kilometer")
+                RunMetricView(title: "Distance", value: format.number(meters: snapshot.distanceKilometers * 1000), unit: LocalizedStringKey(format.unit.title.lowercased()), prominent: true)
+                RunMetricView(title: "Average Pace", value: format.pace(secondsPerKilometer: snapshot.actualAveragePace), unit: LocalizedStringKey(format.unit.paceDescription))
                 RunMetricView(title: "Time", value: snapshot.elapsedTime, unit: "minutes and seconds")
                 if !snapshot.isSample {
                     RunGoalStatusView(goal: snapshot.goal, progress: snapshot.goalProgress, issue: snapshot.goalIssue)

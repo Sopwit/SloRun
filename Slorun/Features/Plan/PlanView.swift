@@ -130,7 +130,7 @@ struct TrainingPlanDetailView: View {
             if let plan {
                 Section { TrainingPlanSummary(plan: plan, now: now)
                     Text("\(plan.configuration.experience.title) · Generator v1 · \(plan.configuration.timeZoneID)")
-                    Text("Suggested targets. Recorded runs remain authoritative. Missed sessions do not move future dates.").foregroundStyle(.secondary)
+                    Text("Suggested durations, including 5K/10K plans, do not guarantee those distances. Linked means a saved run is associated, not that its target was achieved. Missed sessions do not move future dates.").foregroundStyle(.secondary)
                 }
                 Section("Plan lifecycle") {
                     if plan.lifecycle == .draft { Button("Edit Draft") { editing = true } }
@@ -139,7 +139,7 @@ struct TrainingPlanDetailView: View {
                     }
                     if plan.lifecycle == .active { Button("Pause Plan") { action { try store.training.transition(id, to: .paused) } } }
                     if plan.lifecycle != .archived { Button("End and Archive Plan", role: .destructive) { archive = true } }
-                    if plan.isEnded(now: now) { Text("Schedule completed. Only linked workouts count as completed sessions.") }
+                    if plan.isEnded(now: now) { Text("Schedule ended. Only linked workouts count as completed sessions.") }
                 }
                 if let next = plan.next(validRunIDs: store.training.validRunIDs, now: now), !plan.isEnded(now: now) {
                     Section("Next scheduled workout") { NavigationLink { TrainingWorkoutDetailView(planID: id, workoutID: next.id) } label: { TrainingWorkoutRow(plan: plan, workout: next, now: now) } }
@@ -177,7 +177,14 @@ struct TrainingWorkoutRow: View {
             Text(plan.configuration.date(dayOffset: workout.dayOffset), format: plan.configuration.scheduleDateFormat)
             Text(workout.kind.title).font(.headline)
             if workout.targetMinutes > 0 { Text("Suggested: \(workout.targetMinutes) min") }
-            Text(workout.status(configuration: plan.configuration, validRunIDs: store.training.validRunIDs, now: now).rawValue).foregroundStyle(.secondary)
+            Text(workout.status(configuration: plan.configuration, validRunIDs: store.training.validRunIDs, now: now).presentationTitle).foregroundStyle(.secondary)
         }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+extension TrainingWorkoutStatus {
+    var presentationTitle: String {
+        self == .completed ? String(localized: "Completed · saved run linked") : rawValue
     }
 }

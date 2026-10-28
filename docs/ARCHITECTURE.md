@@ -14,7 +14,7 @@ persistence and real History/Home/Progress. Phase 5 adds optional Apple Health e
 - `Slorun/Features`: Home, Plan, Run, Progress, Profile, and shared WorkoutDetail UI.
   Run contains real preparation, countdown, active/paused recording, completion, and
   detail presentation. History, Home and Progress use stored real runs. Plan uses the
-  persisted native training system; Profile retains explicitly labeled prototype fixtures.
+  persisted native training system; Profile stores optional local identity and display preferences.
 - `Slorun/Core/Location`: native location adapter, plain location samples, and quality filter.
 - `Slorun/Persistence`: versioned SwiftData models, primitive payload codecs, central
   container recovery, and the main-actor RunStore boundary.
@@ -151,8 +151,9 @@ Paused native GPS has a battery cost, intentionally chosen for reliable manual r
 Temporary GPS loss and revoked permission do not finish or reset the run. Active time
 continues, pace becomes unavailable when interrupted/stale, and reacquisition establishes
 a new route segment. Foregrounding refreshes authorization. No background polling,
-unrelated background modes, automatic restart, or relaunch recovery is implemented.
-Force quitting, process termination, or device restart loses an unfinished in-memory run.
+unrelated background modes or automatic restart is implemented. Phase 9 separately captures
+bounded checkpoints for explicit review after relaunch. Force quitting, termination or device
+restart ends the recording; continuing it across process clocks is not supported.
 Completed runs survive once an explicit save succeeds. Simulator
 cannot establish physical GPS quality, sustained background delivery, or locked-device
 reliability; those require the checklist in PHASE2_VALIDATION.md on a real iPhone.
@@ -280,11 +281,10 @@ only when saved history spans them and both periods have real entries; no fake p
 Records are the longest saved run and fastest original completed 1000-meter split. A 5K
 record is deferred until a qualifying result definition exists.
 
-PlanDemoData and WorkoutPresentation retain the fixed October 2026 training prototype.
-Home's sample-plan preview is explicitly separate from real activity. Profile retains a
-fictional sample identity and offers real Apple Health configuration, while privacy/about explain local
-storage honestly. RunDemoData and ProgressDemoData remain useful test/preview fixtures;
-production Home/Progress/history never use them as user activity. Native charts provide
+PlanDemoData, WorkoutPresentation and ProfileDemoData retain labeled fixtures for tests and
+previews only. Production Home and Plan use persisted training plans; Profile uses optional
+local name/photo and real preferences. RunDemoData and ProgressDemoData remain test/preview
+fixtures; production Home/Plan/Progress/Profile/history never use them as user activity. Native charts provide
 exact daily text values, with text-only presentation at accessibility sizes.
 
 
@@ -620,3 +620,53 @@ Home reads active-plan/next-workout snapshots; Progress separates adherence from
 running metrics. Sample Plan fixtures remain only for existing labeled demos/tests, not these
 production flows. Full generator rules, supported combinations, storage/status invariants and
 verification evidence: `docs/PHASE8_VALIDATION.md`.
+
+
+## Phase 9 — Local profile, units and interrupted checkpoints
+
+LocalProfileStore persists a version-1 optional display name and JPEG in one atomic, bounded
+app-private JSON file. It does not require an account, expose fictional identity, or write to
+the photo library. Native PhotosPicker selects an individual image. ImageIO downsamples to
+512 pixels before decoding full-size pixels; UIImage re-encoding drops original EXIF/GPS
+metadata. Accepted input ≤10 MB, stored JPEG ≤400 KB, profile file ≤600 KB. Replacing/removing
+the embedded photo leaves no orphan photo files. Malformed/future profiles remain untouched
+and show a retryable unavailable state. Profile and checkpoint directories are excluded from
+backup, with file protection until first user authentication; physical locked-device behavior
+requires acceptance. UserDefaults retains local display/running preferences independently.
+
+DistanceFormat is the centralized presentation policy, supplied through SwiftUI environment.
+RunPreferences persists kilometers/miles; 1 mile = 1609.344 meters. Home/Run/history/detail/
+completion/Progress charts/goals and Plan run pickers convert display only. Pace converts exact
+seconds per kilometer before rounding once. Stored meters/seconds, goal values, GPS gates,
+kilometer splits and kilometer milestone identity never change. A fastest 1K record stays a
+1K split; milestone announcements remain explicitly Kilometer even in miles. Distance goal
+editing retains 500-meter increments and explains this rather than silently changing targets.
+
+RunTracker gains only a read-only capture method; the running algorithm and state transitions
+are unchanged. RunSessionModel allocates the stable normal-save UUID at GO and, when injected
+with RunCheckpointStore by the app composition, checkpoints its authoritative metrics and
+accepted route. The separate version-1 binary property list holds session identity, current
+phase/pause reason, goal, original start/capture dates, captured active time/distance and existing
+versioned route/split payloads. At most 5,000 trailing accepted points and 1,000 first splits,
+with explicit truncation flags; total encoded file ≤2 MB. Periodic capture is at most once per
+15 monotonic seconds (UI refresh or native sample callback), with additional lifecycle captures
+at GO, pause, resume, confirmation, finish and background. Atomic replacement bounds storage to
+one checkpoint. No new SwiftData schema; V1–V4 remain unchanged.
+
+The per-process ContinuousClock origin cannot be restored honestly. Relaunch only loads review
+metadata: no GPS start, automatic timing, engine restoration, new saved activity or Health write.
+The user must review/discard before another iPhone run. Review shows captured state, metrics,
+checkpoint route (last accepted point, not a fabricated finish) and limitations. Resume across
+termination and saving partial activities are explicitly deferred. Normal acknowledged save
+uses the same UUID and removes only its matching checkpoint. Failed saves retain unconfirmed
+checkpoint review; a crash after commit can display the already-saved activity without another
+save/export. Recovery has no RunStore.save or Health export command, making repeated review
+idempotent and incapable of creating duplicate workouts.
+
+Profile editing uses native focus/dismissal, accessible field constraints and loading/errors.
+Run controls retain their minimal hierarchy and large targets. Training statuses combine their
+labels and explain linked participation separately from target achievement. Map text summaries
+remain available; increased contrast thickens route strokes. Existing Reduce Motion behavior,
+semantic light/dark colors and accessibility-size chart fallback remain. Full physical VoiceOver,
+Switch Control, keyboard, high-contrast and locked/background acceptance is still required.
+See `docs/PHASE9_VALIDATION.md` for exact evidence and limits.
