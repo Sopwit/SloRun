@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct RunPreparationView: View {
+    @Environment(TrainingRunIntent.self) private var trainingIntent: TrainingRunIntent?
     @Environment(RunPreferences.self) private var preferences
     @State private var goal: RunGoal = .open
     @State private var previousDefault: RunGoal?
@@ -18,6 +19,11 @@ struct RunPreparationView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: SlorunSpacing.large) {
+                if let title = trainingIntent?.title {
+                    Text("Planned: \(title)").font(.headline)
+                    Text("Saving does not automatically complete this workout. Confirm the association after saving.")
+                    Button("Use Free Run Instead") { trainingIntent?.clear(); goal = preferences.defaultGoal }
+                }
                 Text("Free Run").font(.largeTitle.weight(.bold)).accessibilityAddTraits(.isHeader)
                 NavigationLink("Apple Watch Workout") { WatchCompanionView(receiver: mirror) }
                 if mirror.state.blocksPhoneStart {
@@ -85,9 +91,13 @@ struct RunPreparationView: View {
             }
         }
         .onAppear {
-            if previousDefault != preferences.defaultGoal {
+            if let plannedGoal = trainingIntent?.goal, model.state == .preparing { goal = plannedGoal }
+            else if previousDefault != preferences.defaultGoal {
                 goal = preferences.defaultGoal; previousDefault = preferences.defaultGoal
             }
+        }
+        .onChange(of: trainingIntent?.requestID) { _, _ in
+            if model.state == .preparing, let plannedGoal = trainingIntent?.goal { goal = plannedGoal }
         }
         .onChange(of: preferences.defaultGoal) { _, value in
             if model.state == .preparing { goal = value; previousDefault = value }

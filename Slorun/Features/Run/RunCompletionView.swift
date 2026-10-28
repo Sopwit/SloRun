@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct RunCompletionView: View {
+    @Environment(TrainingRunIntent.self) private var trainingIntent: TrainingRunIntent?
     let snapshot: RunSessionSnapshot
     var saveState: RunSessionModel.SaveState = .notSaved
     var retrySave: () -> Void = {}
@@ -20,7 +21,12 @@ struct RunCompletionView: View {
                     switch saveState {
                     case .saved:
                         Label("Saved to Slorun", systemImage: "checkmark.circle.fill")
-                        if let id = snapshot.storedID { HealthRunStatusView(id: id) }
+                        if let id = snapshot.storedID {
+                            HealthRunStatusView(id: id)
+                            if let workoutID = trainingIntent?.workoutID {
+                                PlannedRunAssociationStatus(workoutID: workoutID, runID: id)
+                            }
+                        }
                     case .saving:
                         SwiftUI.ProgressView("Saving run…")
                     case .failed(let message):
@@ -45,7 +51,7 @@ struct RunCompletionView: View {
                     }
                 } label: { Text("View Details") }
                 .buttonStyle(SlorunPrimaryButtonStyle())
-                Button(action: done) {
+                Button(action: { trainingIntent?.clear(); done() }) {
                     Text("Done").font(.headline)
                         .frame(maxWidth: .infinity, minHeight: 64)
                 }

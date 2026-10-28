@@ -13,8 +13,8 @@ persistence and real History/Home/Progress. Phase 5 adds optional Apple Health e
   Each destination owns an independent NavigationStack; Run opens preparation only.
 - `Slorun/Features`: Home, Plan, Run, Progress, Profile, and shared WorkoutDetail UI.
   Run contains real preparation, countdown, active/paused recording, completion, and
-  detail presentation. History, Home and Progress use stored real runs. Plan/profile
-  retain explicitly labeled prototype fixtures.
+  detail presentation. History, Home and Progress use stored real runs. Plan uses the
+  persisted native training system; Profile retains explicitly labeled prototype fixtures.
 - `Slorun/Core/Location`: native location adapter, plain location samples, and quality filter.
 - `Slorun/Persistence`: versioned SwiftData models, primitive payload codecs, central
   container recovery, and the main-actor RunStore boundary.
@@ -596,3 +596,27 @@ This is an acquisition setting, not a change to LocationFilter acceptance or Run
 calculation thresholds. Core Location still owns cadence and may throttle updates; no
 fixed-rate delivery is promised. More stationary callbacks can use more battery, which
 Running Settings explains. Tests protect the default delivery policy and opt-in lifecycle.
+
+## Phase 8 — Native training plans
+
+`Core/Training/TrainingPlan.swift` owns version-1 deterministic duration schedules, validated
+configuration, pinned-zone calendar days and derived statuses. It does not call location,
+HealthKit or the recording engine. `TrainingStore` shares RunStore's explicit transaction
+context and exposes validated immutable plan snapshots. V4 adds plan/workout rows; V1/V2/V3
+model definitions remain frozen and migrate through the explicit lightweight chain. Run
+summary/content fields, payload codecs and Health idempotency remain unchanged. Run deletion
+clears plan associations atomically before removing the run.
+
+Only one plan is active; drafts/paused/archived schedules retain history. Completion requires
+an actual valid saved-run UUID, with one-to-one association across all plans. Rest days do not
+inflate completion. Skips are reversible. Dates never shift automatically after missed days.
+Missing runs cannot count as completed. Lifecycle/association changes never touch Apple Health.
+`TrainingRunIntent` is transient navigation context: planned workout → existing Run preparation
+with duration goal → ordinary recording/local save → explicit association confirmation. It
+cannot start recording or mark a session complete. Free Run remains independently available.
+
+Plan uses native guided configuration/review, weekly schedules, workout details and history.
+Home reads active-plan/next-workout snapshots; Progress separates adherence from actual saved
+running metrics. Sample Plan fixtures remain only for existing labeled demos/tests, not these
+production flows. Full generator rules, supported combinations, storage/status invariants and
+verification evidence: `docs/PHASE8_VALIDATION.md`.

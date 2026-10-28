@@ -10,6 +10,15 @@ struct ProgressView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: SlorunSpacing.large) {
+                if !store.training.plans.isEmpty {
+                    VStack(alignment: .leading, spacing: SlorunSpacing.standard) {
+                        Text("Training adherence").font(.title2.weight(.semibold))
+                        ForEach(store.training.plans.filter { $0.lifecycle != .draft }) { plan in
+                            NavigationLink { TrainingPlanDetailView(id: plan.id) } label: { TrainingPlanSummary(plan: plan).foregroundStyle(.primary) }
+                        }
+                    }
+                }
+                Text("Recorded running performance").font(.title2.weight(.semibold))
                 RunStoreNotice()
                 if store.historyError == nil {
                     Picker("Period", selection: $period) {
@@ -22,6 +31,7 @@ struct ProgressView: View {
                     Text("\(summary.totalDistance.formatted(.number.precision(.fractionLength(2)))) km")
                         .font(.largeTitle.weight(.bold)).monospacedDigit().accessibilityAddTraits(.isHeader)
                     Text("\(summary.runs.count) saved \(summary.runs.count == 1 ? "run" : "runs") this \(period.title.lowercased())").font(.headline)
+                    Text("Active duration: \(RunSessionSnapshot.clock(Int(min(Double(Int.max / 2), summary.runs.reduce(0) { $0 + ($1.snapshot.recordedRun?.metrics.activeSeconds ?? 0) }))))")
                     if let prior = summary.comparisonDistance {
                         Text("\((summary.totalDistance - prior).formatted(.number.sign(strategy: .always()).precision(.fractionLength(2)))) km vs saved runs in the equivalent prior period")
                     } else {

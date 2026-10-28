@@ -24,6 +24,7 @@ final class RunStore: RunSaving {
             }
         }
     }
+    let training: TrainingStore
     let health: HealthExportController
     private(set) var history: [RunHistoryEntry] = []
     private(set) var historyError: String?
@@ -34,13 +35,15 @@ final class RunStore: RunSaving {
     init(container: ModelContainer, health: HealthExportController? = nil) {
         self.health = health ?? HealthExportController()
         self.container = container
-        context = ModelContext(container)
-        context.autosaveEnabled = false
+        let sharedContext = ModelContext(container)
+        context = sharedContext
+        sharedContext.autosaveEnabled = false
+        training = TrainingStore(context: sharedContext)
         refresh()
     }
 
     static func makeContainer(inMemory: Bool = false, url: URL? = nil) throws -> ModelContainer {
-        let schema = Schema(versionedSchema: RunSchemaV3.self)
+        let schema = Schema(versionedSchema: RunSchemaV4.self)
         let configuration: ModelConfiguration
         if let url {
             configuration = ModelConfiguration("SlorunRuns", schema: schema, url: url, cloudKitDatabase: .none)
@@ -71,7 +74,10 @@ final class RunStore: RunSaving {
             history = entries.sorted {
                 $0.snapshot.date == $1.snapshot.date ? $0.id.uuidString < $1.id.uuidString : $0.snapshot.date > $1.snapshot.date
             }; invalidSummaryCount = invalid; historyError = nil
-        } catch { historyError = "Run history could not be loaded. Retry without deleting your data." }
+            training.refresh(validRunIDs: Set(entries.map(\.id)))
+        } catch { historyError = "Run history could not be loaded. Retry without deleting your data."
+            training.refresh(validRunIDs: [])
+        }
     }
 
     func save(_ snapshot: RunSessionSnapshot, id: UUID) throws -> UUID {
@@ -132,6 +138,7 @@ final class RunStore: RunSaving {
 
     func delete(_ id: UUID) throws {
         guard let stored = try row(id) else { throw StoreError.missingRun }
+        for workout in try context.fetch(FetchDescriptor<StoredWorkout>()) where workout.runID == id { workout.runID = nil }
         context.delete(stored) // Cascades to the one content model, including both payloads.
         do { try context.save() }
         catch { context.rollback(); throw error }

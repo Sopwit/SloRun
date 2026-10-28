@@ -39,16 +39,7 @@ struct HomeView: View {
                     Divider()
                 }
                 NavigationLink("Run History") { RunHistoryView() }.buttonStyle(.bordered)
-                if let workout = PlanDemoData.week.today {
-                    Divider()
-                    Text("Sample training plan").font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
-                    Label("Prototype • October 2026", systemImage: "info.circle")
-                    WorkoutCard(workout: workout)
-                    NavigationLink { WorkoutDetailView(workout: workout) } label: { Text("Preview Workout") }
-                        .buttonStyle(.bordered)
-                    Text("Sample workouts do not count toward your saved activity or progress.")
-                        .foregroundStyle(.secondary)
-                }
+                TrainingHomeCard()
             }
             .padding(SlorunSpacing.standard)
         }
