@@ -12,6 +12,7 @@ struct RunDetailView: View {
                 Label(snapshot.isSample ? "Sample Run" : "Recorded Run", systemImage: snapshot.isSample ? "info.circle" : "figure.run").font(.headline)
                 Text(snapshot.isSample ? "Demonstration data only. This activity was not recorded or saved." : (snapshot.storedID != nil ? "Saved locally on this iPhone." : "Not saved. This completed run remains in memory only."))
                     .font(.body).foregroundStyle(.secondary)
+                if let id = snapshot.storedID { HealthRunStatusView(id: id) }
                 RunMetricView(title: "Distance", value: snapshot.distance, unit: "kilometers", prominent: true)
                 RunMetricView(title: "Average Pace", value: snapshot.averagePace, unit: "minutes per kilometer")
                 RunMetricView(title: "Duration", value: snapshot.elapsedTime, unit: "minutes and seconds")

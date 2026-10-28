@@ -5,7 +5,7 @@ Xcode 27, the installed Swift 6.4 compiler in Swift 6 language mode, and an iOS 
 minimum. Development favors local-first data ownership and minimal dependencies.
 Phase 2 implements real iPhone outdoor recording with Core Location. Phase 3 adds
 native MapKit live and completed route presentation. Phase 4 adds on-device SwiftData
-persistence and real History/Home/Progress. HealthKit, app networking, and watch support remain deferred.
+persistence and real History/Home/Progress. Phase 5 adds optional Apple Health export. App networking and watch support remain deferred.
 
 ## Current structure
 
@@ -219,7 +219,7 @@ The shared Slorun scheme runs the hosted tests. Debug/Release compilation and ru
 validation use installed Xcode 27 / iOS 27 Simulator; iOS 17 remains the deployment minimum
 but is not runtime-tested here. Device signing still requires an available provisioned team.
 
-HealthKit/heart rate, watchOS/connectivity, weather, accounts/backend/social,
+Real-time heart rate, watchOS/connectivity, weather, accounts/backend/social,
 widgets/Live Activities, and coaching remain deferred. No third-party dependencies.
 
 ## Local persistence (Phase 4)
@@ -227,8 +227,7 @@ widgets/Live Activities, and coaching remain deferred. No third-party dependenci
 RunTracker → immutable RecordedRun → completed RunSessionSnapshot → RunStore →
 SwiftData → summary history / selected detail reconstruction → SwiftUI → MapKit.
 The runtime engine remains unchanged and has no SwiftData, SwiftUI, or MapKit dependency.
-LocationSample already imports CoreLocation for its iOS conversion/distance helper; a
-future shared Android core would need a platform location/geodesic adapter. Phase 4
+LocationSample already imports CoreLocation for its iOS conversion/distance helper; Android will implement its own native location/geodesic boundary. Phase 4
 adds no further Apple framework coupling to these value types.
 
 SlorunApp centrally owns RunStorage. Production creates an on-device ModelContainer;
@@ -265,9 +264,8 @@ unsupported or missing route/split data leaves the valid summary usable with an 
 unavailable message. Coordinates are never manufactured. Optional elevation remains
 unavailable/incomplete as recorded. Read failures show Retry and suppress misleading totals.
 
-Schema changes must introduce the next VersionedSchema and an explicit migration strategy,
-with migration tests using an existing on-disk store before shipping. This first production
-schema needs no speculative migration plan. Payload versions independently reject unknown
+Schema changes introduce the next VersionedSchema and an explicit migration strategy,
+with migration tests using an existing on-disk store before shipping. Phase 5 introduces V2 with a tested lightweight V1 migration. Payload versions independently reject unknown
 formats safely. Container failures do not destroy existing user data.
 
 ## Real statistics and prototype separation
@@ -284,7 +282,85 @@ record is deferred until a qualifying result definition exists.
 
 PlanDemoData and WorkoutPresentation retain the fixed October 2026 training prototype.
 Home's sample-plan preview is explicitly separate from real activity. Profile retains a
-fictional sample identity and informational settings, while privacy/about explain local
+fictional sample identity and offers real Apple Health configuration, while privacy/about explain local
 storage honestly. RunDemoData and ProgressDemoData remain useful test/preview fixtures;
 production Home/Progress/history never use them as user activity. Native charts provide
 exact daily text values, with text-only presentation at accessibility sizes.
+
+
+## Native platform decision
+
+iOS remains Swift + SwiftUI + HealthKit. Android will be Kotlin + Jetpack Compose +
+Health Connect. There is no Flutter migration and no shared executable cross-platform
+framework. Shared behavioral specifications cover GPS acceptance, numeric distance and
+active time, splits, pause/gap semantics and local-first export behavior. Each platform
+implements its own adapter. Android/Health Connect implementation is outside Phase 5.
+
+## Apple Health export (Phase 5)
+
+RunTracker → RecordedRun → RunSessionSnapshot → RunStore explicit SwiftData save →
+local save acknowledged → optional HealthExportController → HealthExporting →
+HealthKitAdapter → HKHealthStore. Core running/filter/metrics/split code is unchanged.
+HealthKit types occur only in HealthKitAdapter; SwiftData stores primitive export values.
+No import, live HealthKit workout session, Watch target, or bidirectional synchronization.
+
+HealthExportController lives with RunStore. The session starts an asynchronous export
+only after `.saved` is set; its task is independent of completion view dismissal.
+Failures cannot roll back local run data. Automatic export applies only to a newly
+completed run after an explicit configuration request. Connecting does not traverse
+history. Existing runs require the per-run Add to Apple Health action. Pending attempts
+after process termination wait for manual Retry; launch never writes historical runs.
+
+Health settings requests authorization only from its explicit Connect/Review button.
+The configured preference means an authorization request finished, not blanket permission.
+Write statuses for workouts, routes and walking/running distance are checked before export.
+Read permission is never inferred. Read requests contain workouts and routes only, as
+required by Apple's route API; queries restrict to Slorun's own source and stable identity.
+Distance samples are write-only permission; own samples remain queryable without read
+permission. No energy, heart rate, cadence, speed, or unrelated categories are requested.
+Health data is not queried at launch or when Profile is merely opened. Health settings
+refreshes availability without requesting access. UI provides Health-app instructions
+rather than using undocumented settings deep links.
+
+V2 adds default `healthStateRaw = notConfigured` and optional `healthWorkoutID` to
+StoredRun. RunMigrationPlan performs a lightweight V1→V2 migration; the V1 models remain
+frozen. A disk migration test preserves original metrics, accepted route and splits.
+Route/split payload version stays 1. UserDefaults stores only configuration intent.
+Export states are notConfigured, pending, exported and failed. Pending is persisted before
+external writes, the workout UUID before route writes, and exported only after all route
+segments succeed. Failed or interrupted states survive relaunch. If the final local status
+save fails, stable external identity permits safe reconciliation on manual Retry.
+
+Workout metadata uses HKMetadataKeySyncIdentifier `slorun.run.<UUID>` and sync version 1.
+Distance uses `<identity>.distance`; each contiguous accepted route segment uses
+`<identity>.route.<ordinal>`. Every retry queries its own matching source first. All writes
+retain the same sync version, so ambiguous saves cannot produce a fresh independently
+identified workout. The adapter re-queries after workout/route writes rather than assuming
+the candidate UUID was inserted. Query errors stop export; they never count as absence.
+A process-local per-run guard prevents concurrent retries. No blanket historical queries,
+foreign workouts, GPS logging or health-data analytics. Deleting a local run does not
+delete its Apple Health copy; the delete confirmation explains this.
+
+The workout is running/outdoor, using original start/end, exact monotonic active seconds
+and exact stored meters. All real runs currently originate in outdoor Core Location
+recording. A single matching distance quantity sample is associated with the workout;
+no calories or heart rate are synthesized. The engine never retains actual pause wall-date
+events. To preserve exact duration for current and V1 runs, the adapter deliberately uses
+the duration-based HKWorkout initializer and addSamples API, both deprecated in iOS 17.
+The compiler warnings are retained. Moving fully to HKWorkoutBuilder requires recording
+actual pause/resume events and deciding how to handle legacy runs and wall-clock changes;
+we do not invent pause timestamps to fit the builder's duration calculation.
+
+Route export uses only the persisted accepted track in original order and timestamps.
+Each contiguous semantic segment is its own HKWorkoutRoute so pauses/GPS outages are not
+bridged by Slorun. Insertion uses bounded 500-point batches. Missing altitude is marked
+unavailable using negative vertical accuracy; no coordinates are fabricated. No simplifier
+or GPS re-filter runs on export. Route failure leaves a persisted workout checkpoint and
+failed status; retry reconciles existing segments before adding missing ones. Empty tracks
+export just the workout; unreadable route payloads fail rather than silently claiming full
+export. Invalid backward wall dates fail safely; local history remains intact.
+
+No network client, backend, cloud sync or analytics was added. HealthKit itself and Apple
+Health follow the user's platform storage/sync settings. MapKit imagery retains its existing
+Apple Maps behavior. Slorun does not transmit Health/GPS data to its own service.
+Device acceptance and limitations are tracked in PHASE5_VALIDATION.md.

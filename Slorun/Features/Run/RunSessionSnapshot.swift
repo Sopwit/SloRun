@@ -18,6 +18,7 @@ struct RunSessionSnapshot {
     let elapsedSeconds: Int
     let heartRate: Int?
     let splits: [Split]
+    var healthState: HealthExportState = .notConfigured
     var storedID: UUID?
     var routeIssue: String?
     var splitIssue: String?

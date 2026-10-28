@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct ProfileView: View {
+    @Environment(RunStore.self) private var store
     private let runner = ProfileDemoData.runner
 
     var body: some View {
@@ -20,16 +21,11 @@ struct ProfileView: View {
             }
             Section("Connections") {
                 NavigationLink {
-                    List {
-                        Section("Apple Health") {
-                            Text("Not configured").font(.headline)
-                            Text("Health access is not implemented. No permissions are requested and no health data is read.")
-                        }
-                    }.navigationTitle("Apple Health")
+                    HealthSettingsView(health: store.health)
                 } label: {
                     VStack(alignment: .leading, spacing: SlorunSpacing.small) {
                         Label("Apple Health", systemImage: "heart")
-                        Text("Not configured · future integration").font(.body).foregroundStyle(.secondary)
+                        Text("Export saved runs").font(.body).foregroundStyle(.secondary)
                     }
                 }
             }
@@ -39,7 +35,7 @@ struct ProfileView: View {
                     List {
                         Section("Your data") {
                             Text("Completed Free Runs and their GPS routes are stored locally on this iPhone. Training plans and profile information remain sample data.")
-                            Text("Slorun records your location only after you enable GPS in Run. Ongoing runs use location in the background. Completed runs are saved locally and can be deleted from Run History. Unfinished runs remain in memory only. No health data is read and no data is sent to a backend.")
+                            Text("Slorun records your location only after you enable GPS in Run. Ongoing runs use location in the background. Completed runs are saved locally and can be deleted from Run History. Unfinished runs remain in memory only. Apple Health export is optional. Slorun checks only its own exported workouts and routes for safe retries. No data is sent to a backend. Deleting a run from Slorun does not delete its Apple Health copy.")
                         }
                     }.navigationTitle("Privacy")
                 }
@@ -61,5 +57,5 @@ struct ProfileView: View {
     }
 }
 
-#Preview { NavigationStack { ProfileView() } }
-#Preview("Dark • large") { NavigationStack { ProfileView() }.preferredColorScheme(.dark).environment(\.dynamicTypeSize, .accessibility3) }
+#Preview { AppRootView() }
+#Preview("Dark • large") { AppRootView().preferredColorScheme(.dark).environment(\.dynamicTypeSize, .accessibility3) }

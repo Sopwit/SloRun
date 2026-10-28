@@ -19,7 +19,8 @@ struct RunCompletionView: View {
                 } else {
                     switch saveState {
                     case .saved:
-                        Label("Run saved on this iPhone", systemImage: "checkmark.circle.fill")
+                        Label("Saved to Slorun", systemImage: "checkmark.circle.fill")
+                        if let id = snapshot.storedID { HealthRunStatusView(id: id) }
                     case .saving:
                         SwiftUI.ProgressView("Saving run…")
                     case .failed(let message):

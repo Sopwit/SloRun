@@ -26,6 +26,7 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Info.plist,
+				Slorun.entitlements,
 			);
 			target = 2DCAE65F30726BA900FA08BF /* Slorun */;
 		};
@@ -134,6 +135,7 @@
 					2DCAE65F30726BA900FA08BF = {
 						CreatedOnToolsVersion = 27.0;
 						SystemCapabilities = {
+							com.apple.HealthKit = { enabled = 1; };
 							com.apple.BackgroundModes = {
 								enabled = 1;
 							};
@@ -330,6 +332,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Slorun/Info.plist;
+				CODE_SIGN_ENTITLEMENTS = Slorun/Slorun.entitlements;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.healthcare-fitness";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Slorun uses your precise location to record distance, pace, and your outdoor running route, including while an ongoing run is in the background.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -364,6 +367,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Slorun/Info.plist;
+				CODE_SIGN_ENTITLEMENTS = Slorun/Slorun.entitlements;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.healthcare-fitness";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Slorun uses your precise location to record distance, pace, and your outdoor running route, including while an ongoing run is in the background.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;

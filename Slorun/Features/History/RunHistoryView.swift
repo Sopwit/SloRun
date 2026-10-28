@@ -58,7 +58,7 @@ struct StoredRunDetailView: View {
         }
         .task(id: id) { load() }
         .toolbar {
-            if snapshot != nil {
+            if snapshot != nil && !store.health.exporting.contains(id) {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button(role: .destructive) { confirmsDelete = true } label: { Label("Delete Run", systemImage: "trash") }
                 }
@@ -67,7 +67,7 @@ struct StoredRunDetailView: View {
         .alert("Delete this run?", isPresented: $confirmsDelete) {
             Button("Delete Run", role: .destructive) { delete() }
             Button("Cancel", role: .cancel) {}
-        } message: { Text("This removes the saved run, splits, and GPS route from this iPhone. This cannot be undone.") }
+        } message: { Text("This removes the saved run, splits, and GPS route from this iPhone. This cannot be undone. Any Apple Health copy remains in Apple Health.") }
         .alert("Could not delete run", isPresented: Binding(get: { deleteError != nil }, set: { if !$0 { deleteError = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(deleteError ?? "") }

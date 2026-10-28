@@ -24,13 +24,15 @@ final class RunStore: RunSaving {
             }
         }
     }
+    let health: HealthExportController
     private(set) var history: [RunHistoryEntry] = []
     private(set) var historyError: String?
     private(set) var invalidSummaryCount = 0
     @ObservationIgnored private let container: ModelContainer
     @ObservationIgnored private let context: ModelContext
 
-    init(container: ModelContainer) {
+    init(container: ModelContainer, health: HealthExportController? = nil) {
+        self.health = health ?? HealthExportController()
         self.container = container
         context = ModelContext(container)
         context.autosaveEnabled = false
@@ -38,7 +40,7 @@ final class RunStore: RunSaving {
     }
 
     static func makeContainer(inMemory: Bool = false, url: URL? = nil) throws -> ModelContainer {
-        let schema = Schema(versionedSchema: RunSchemaV1.self)
+        let schema = Schema(versionedSchema: RunSchemaV2.self)
         let configuration: ModelConfiguration
         if let url {
             configuration = ModelConfiguration("SlorunRuns", schema: schema, url: url, cloudKitDatabase: .none)
@@ -46,7 +48,7 @@ final class RunStore: RunSaving {
             configuration = ModelConfiguration("SlorunRuns", schema: schema, isStoredInMemoryOnly: inMemory,
                                                groupContainer: .none, cloudKitDatabase: .none)
         }
-        return try ModelContainer(for: schema, configurations: [configuration])
+        return try ModelContainer(for: schema, migrationPlan: RunMigrationPlan.self, configurations: [configuration])
     }
 
     func refresh() {
@@ -60,6 +62,7 @@ final class RunStore: RunSaving {
                 guard let run = summary(row) else { invalid += 1; continue }
                 var snapshot = RunSessionSnapshot(recorded: run)
                 snapshot.storedID = row.id
+                snapshot.healthState = HealthExportState(rawValue: row.healthStateRaw) ?? .failed
                 let fastest = row.fastestKilometerSeconds
                 entries.append(RunHistoryEntry(id: row.id, snapshot: snapshot,
                     fastestKilometerSeconds: fastest.flatMap { $0.isFinite && $0 >= 0 && $0 < Double(Int.max) / 2 ? $0 : nil }))
@@ -104,8 +107,23 @@ final class RunStore: RunSaving {
         var snapshot = RunSessionSnapshot(recorded: RecordedRun(startedAt: base.startedAt, endedAt: base.endedAt,
                                                                 metrics: base.metrics, route: route, splits: splits))
         snapshot.storedID = id
+        snapshot.healthState = HealthExportState(rawValue: row.healthStateRaw) ?? .failed
         snapshot.routeIssue = routeIssue; snapshot.splitIssue = splitIssue
         return snapshot
+    }
+
+    func healthRecord(_ id: UUID) throws -> (HealthExportState, UUID?) {
+        guard let row = try row(id) else { throw StoreError.missingRun }
+        return (HealthExportState(rawValue: row.healthStateRaw) ?? .failed, row.healthWorkoutID)
+    }
+
+    func setHealth(_ id: UUID, state: HealthExportState, workoutID: UUID?) throws {
+        guard let row = try row(id) else { throw StoreError.missingRun }
+        row.healthStateRaw = state.rawValue
+        row.healthWorkoutID = workoutID
+        do { try context.save() }
+        catch { context.rollback(); throw error }
+        refresh()
     }
 
     func delete(_ id: UUID) throws {

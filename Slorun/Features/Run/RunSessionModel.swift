@@ -213,6 +213,10 @@ final class RunSessionModel {
             let savedID = try store.save(snapshot, id: id)
             lastCompletedSnapshot?.storedID = savedID
             saveState = .saved(savedID)
+            if let localStore = store as? RunStore {
+                // Local save has been acknowledged before any external export starts.
+                Task { await localStore.health.export(savedID, store: localStore, automatic: true) }
+            }
         } catch {
             saveState = .failed("Your run could not be saved. It remains in memory. Keep Slorun open, check available device storage, and retry.")
         }

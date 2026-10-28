@@ -43,6 +43,3 @@ nonisolated enum RunSchemaV1: VersionedSchema {
         }
     }
 }
-
-typealias StoredRun = RunSchemaV1.StoredRun
-typealias StoredRunContent = RunSchemaV1.StoredRunContent
