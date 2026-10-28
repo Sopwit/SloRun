@@ -19,6 +19,11 @@ struct RunDetailView: View {
                 if let heartRate = snapshot.heartRate {
                     RunMetricView(title: "Heart Rate", value: heartRate.formatted(), unit: "beats per minute")
                 }
+                if !snapshot.isSample {
+                    section("Run Goal") {
+                        RunGoalStatusView(goal: snapshot.goal, progress: snapshot.goalProgress, issue: snapshot.goalIssue)
+                    }
+                }
                 section("Route") {
                     if snapshot.isSample {
                         Text("No recorded route for this sample activity.")

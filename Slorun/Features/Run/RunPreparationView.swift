@@ -1,10 +1,15 @@
 import SwiftUI
 
 struct RunPreparationView: View {
+    @Environment(RunPreferences.self) private var preferences
+    @State private var goal: RunGoal = .open
+    @State private var previousDefault: RunGoal?
     @Environment(RunStore.self) private var store
+    private let mirror: WatchMirrorReceiver
     @State private var model: RunSessionModel
-    init(store: RunStore) {
-        _model = State(initialValue: RunSessionModel(store: store))
+    init(store: RunStore, mirror: WatchMirrorReceiver = .shared) {
+        self.mirror = mirror
+        _model = State(initialValue: RunSessionModel(store: store, canStart: { !mirror.state.blocksPhoneStart }))
     }
     @State private var presentsSession = false
     @Environment(\.scenePhase) private var scenePhase
@@ -14,6 +19,11 @@ struct RunPreparationView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: SlorunSpacing.large) {
                 Text("Free Run").font(.largeTitle.weight(.bold)).accessibilityAddTraits(.isHeader)
+                NavigationLink("Apple Watch Workout") { WatchCompanionView(receiver: mirror) }
+                if mirror.state.blocksPhoneStart {
+                    Text("A Watch workout is connected or its result is unconfirmed. Check Apple Watch Workout before starting on iPhone.")
+                        .foregroundStyle(.secondary)
+                }
                 Text("Find your rhythm.").font(.title2)
                 Text("Record an outdoor run with your iPhone. Completed runs are saved locally on your iPhone.")
                     .font(.body).foregroundStyle(.secondary)
@@ -36,12 +46,22 @@ struct RunPreparationView: View {
                 .font(.body)
                 .padding(SlorunSpacing.large)
                 .background(SlorunTheme.surface, in: RoundedRectangle(cornerRadius: SlorunRadius.prominent))
+                VStack(alignment: .leading, spacing: SlorunSpacing.standard) {
+                    Text("Run goal").font(.headline)
+                    RunGoalEditor(goal: $goal)
+                    Text(preferences.autoPause ? "Auto-pause on" : "Auto-pause off").foregroundStyle(.secondary)
+                    NavigationLink("Running Settings") { RunningSettingsView() }
+                }
+                .padding(SlorunSpacing.large)
+                .background(SlorunTheme.surface, in: RoundedRectangle(cornerRadius: SlorunRadius.prominent))
                 Button {
+                    model.configure(options: RunOptions(goal: goal, autoPause: preferences.autoPause,
+                                                        kilometerAlerts: preferences.kilometerAlerts))
                     model.start()
                     presentsSession = model.state == .countdown
                 } label: { Label("Start Run", systemImage: "play.fill") }
                 .buttonStyle(SlorunPrimaryButtonStyle())
-                .disabled(model.readiness != .ready)
+                .disabled(model.readiness != .ready || mirror.state.blocksPhoneStart)
                 .accessibilityHint("Recording starts after the countdown when GPS is ready.")
                 Text("Finish your run to save it. An unfinished recording is not recovered after app termination.")
                     .font(.body).foregroundStyle(.secondary)
@@ -63,6 +83,17 @@ struct RunPreparationView: View {
                 model.refresh()
                 do { try await Task.sleep(for: .seconds(1)) } catch { return }
             }
+        }
+        .onAppear {
+            if previousDefault != preferences.defaultGoal {
+                goal = preferences.defaultGoal; previousDefault = preferences.defaultGoal
+            }
+        }
+        .onChange(of: preferences.defaultGoal) { _, value in
+            if model.state == .preparing { goal = value; previousDefault = value }
+        }
+        .onChange(of: model.state) { old, new in
+            if old == .completed, new == .preparing { goal = preferences.defaultGoal }
         }
         .onDisappear { model.leavePreparation() }
         .onChange(of: scenePhase) { _, phase in

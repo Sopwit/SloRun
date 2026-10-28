@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+    <key>WKApplication</key><true/>
+    <key>WKCompanionAppBundleIdentifier</key><string>slowrunnn.Slorun</string>
+    <key>WKRunsIndependentlyOfCompanionApp</key><true/>
+    <key>WKBackgroundModes</key><array><string>workout-processing</string></array>
+    <key>NSHealthShareUsageDescription</key>
+    <string>Slorun reads your heart rate during Watch workouts to show your current effort while you run.</string>
+    <key>NSHealthUpdateUsageDescription</key>
+    <string>Slorun saves workouts you start and finish on Apple Watch to Apple Health. Watch workouts are not yet added to Slorun iPhone history.</string>
+</dict></plist>

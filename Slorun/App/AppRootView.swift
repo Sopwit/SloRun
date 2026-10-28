@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct AppRootView: View {
+    @State private var preferences = RunPreferences()
     @State private var storage: RunStorage
     init(store: RunStore? = nil) {
         _storage = State(initialValue: RunStorage(store: store, inMemory: true))
@@ -29,6 +30,7 @@ struct AppRootView: View {
             }
             .tint(SlorunTheme.accent)
             .environment(store)
+            .environment(preferences)
             .onChange(of: scenePhase) { _, phase in if phase == .active { store.refresh() } }
         } else { StorageUnavailableView(retry: storage.retry) }
     }

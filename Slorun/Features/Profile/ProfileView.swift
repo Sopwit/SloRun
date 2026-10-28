@@ -15,11 +15,13 @@ struct ProfileView: View {
                 LabeledContent("Training goal", value: runner.trainingGoal)
             }
             Section("Preferences") {
+                NavigationLink("Running Settings") { RunningSettingsView() }
                 LabeledContent("Units", value: runner.units)
                 Text("The prototype uses kilometers. Unit selection will arrive later.").foregroundStyle(.secondary)
                 LabeledContent("Appearance", value: "Follows system")
             }
             Section("Connections") {
+                NavigationLink("Apple Watch") { WatchCompanionView(receiver: .shared) }
                 NavigationLink {
                     HealthSettingsView(health: store.health)
                 } label: {

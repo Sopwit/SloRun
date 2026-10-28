@@ -2,11 +2,21 @@ import SwiftUI
 
 @main
 struct SlorunApp: App {
+    init() {
+        // Register synchronously during launch, including background mirroring launches,
+        // before any SwiftData container construction. No authorization is requested.
+        if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil,
+           NSClassFromString("XCTestCase") == nil,
+           ProcessInfo.processInfo.environment["XCODE_RUNNING_FOR_PREVIEWS"] != "1" {
+            WatchMirrorReceiver.shared.register()
+        }
+        _storage = State(initialValue: RunStorage(inMemory:
+            ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+            || ProcessInfo.processInfo.environment["XCODE_RUNNING_FOR_PREVIEWS"] == "1"
+            || NSClassFromString("XCTestCase") != nil))
+    }
     // Test hosts and previews must never open the production database.
-    @State private var storage = RunStorage(inMemory:
-        ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
-        || ProcessInfo.processInfo.environment["XCODE_RUNNING_FOR_PREVIEWS"] == "1"
-        || NSClassFromString("XCTestCase") != nil)
+    @State private var storage: RunStorage
 
     var body: some Scene {
         WindowGroup {

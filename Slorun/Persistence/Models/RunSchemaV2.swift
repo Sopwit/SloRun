@@ -45,13 +45,3 @@ nonisolated enum RunSchemaV2: VersionedSchema {
         }
     }
 }
-
-nonisolated enum RunMigrationPlan: SchemaMigrationPlan {
-    static var schemas: [any VersionedSchema.Type] { [RunSchemaV1.self, RunSchemaV2.self] }
-    static var stages: [MigrationStage] {
-        [.lightweight(fromVersion: RunSchemaV1.self, toVersion: RunSchemaV2.self)]
-    }
-}
-
-typealias StoredRun = RunSchemaV2.StoredRun
-typealias StoredRunContent = RunSchemaV2.StoredRunContent

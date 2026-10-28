@@ -9,9 +9,21 @@ protocol RunLocationSource: AnyObject {
     var onSample: ((LocationSample) -> Void)? { get set }
     var onInterruption: (() -> Void)? { get set }
     func requestAccess()
+    func setMovementMonitoring(_ enabled: Bool)
     func startUpdates(background: Bool)
     func stopUpdates()
     func refreshAuthorization()
+}
+
+@MainActor extension RunLocationSource {
+    // Deterministic sources supply their own samples; hardware adapters override delivery policy.
+    func setMovementMonitoring(_ enabled: Bool) {}
+}
+
+nonisolated enum RunLocationDeliveryPolicy {
+    static func distanceFilter(recording: Bool, movementMonitoring: Bool) -> CLLocationDistance {
+        recording && !movementMonitoring ? 3 : kCLDistanceFilterNone
+    }
 }
 
 nonisolated enum LocationAuthorization: Equatable {
@@ -30,6 +42,7 @@ final class LocationService: NSObject, RunLocationSource, CLLocationManagerDeleg
     @ObservationIgnored private let manager: CLLocationManager
     @ObservationIgnored private var wantsUpdates = false
     @ObservationIgnored private var background = false
+    @ObservationIgnored private var movementMonitoring = false
 
     override init() {
         // Created on MainActor: Apple's delegate delivery uses the creating run loop.
@@ -38,7 +51,7 @@ final class LocationService: NSObject, RunLocationSource, CLLocationManagerDeleg
         manager.desiredAccuracy = kCLLocationAccuracyBest
         manager.activityType = .fitness
         manager.distanceFilter = 3 // meters; avoid asking for every sub-meter change
-        manager.pausesLocationUpdatesAutomatically = false // only the runner pauses active timing
+        manager.pausesLocationUpdatesAutomatically = false // session orchestration owns active timing pauses
         manager.showsBackgroundLocationIndicator = true
         manager.delegate = self
         refreshAuthorization()
@@ -50,17 +63,22 @@ final class LocationService: NSObject, RunLocationSource, CLLocationManagerDeleg
         else { refreshAuthorization() }
     }
 
+    func setMovementMonitoring(_ enabled: Bool) {
+        movementMonitoring = enabled
+        manager.distanceFilter = RunLocationDeliveryPolicy.distanceFilter(recording: background, movementMonitoring: enabled)
+    }
     func startUpdates(background: Bool) {
         wantsUpdates = true
         self.background = background
-        // Preparation needs fresh stationary fixes; recording uses a 3-meter movement gate.
-        manager.distanceFilter = background ? 3 : kCLDistanceFilterNone
+        // Auto-pause needs fresh stationary evidence. Opt-in delivery changes do not relax acceptance gates.
+        manager.distanceFilter = RunLocationDeliveryPolicy.distanceFilter(recording: background, movementMonitoring: movementMonitoring)
         refreshAuthorization()
     }
 
     func stopUpdates() {
         wantsUpdates = false
         background = false
+        movementMonitoring = false
         manager.stopUpdatingLocation()
         manager.allowsBackgroundLocationUpdates = false
         latestSample = nil

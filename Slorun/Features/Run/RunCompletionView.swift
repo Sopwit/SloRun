@@ -34,6 +34,9 @@ struct RunCompletionView: View {
                 RunMetricView(title: "Distance", value: snapshot.distance, unit: "kilometers", prominent: true)
                 RunMetricView(title: "Average Pace", value: snapshot.averagePace, unit: "minutes per kilometer")
                 RunMetricView(title: "Time", value: snapshot.elapsedTime, unit: "minutes and seconds")
+                if !snapshot.isSample {
+                    RunGoalStatusView(goal: snapshot.goal, progress: snapshot.goalProgress, issue: snapshot.goalIssue)
+                }
                 NavigationLink {
                     if case .saved(let id) = saveState {
                         StoredRunDetailView(id: id, done: done)

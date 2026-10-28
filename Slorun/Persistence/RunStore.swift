@@ -40,7 +40,7 @@ final class RunStore: RunSaving {
     }
 
     static func makeContainer(inMemory: Bool = false, url: URL? = nil) throws -> ModelContainer {
-        let schema = Schema(versionedSchema: RunSchemaV2.self)
+        let schema = Schema(versionedSchema: RunSchemaV3.self)
         let configuration: ModelConfiguration
         if let url {
             configuration = ModelConfiguration("SlorunRuns", schema: schema, url: url, cloudKitDatabase: .none)
@@ -63,6 +63,7 @@ final class RunStore: RunSaving {
                 var snapshot = RunSessionSnapshot(recorded: run)
                 snapshot.storedID = row.id
                 snapshot.healthState = HealthExportState(rawValue: row.healthStateRaw) ?? .failed
+                applyGoal(row, to: &snapshot)
                 let fastest = row.fastestKilometerSeconds
                 entries.append(RunHistoryEntry(id: row.id, snapshot: snapshot,
                     fastestKilometerSeconds: fastest.flatMap { $0.isFinite && $0 >= 0 && $0 < Double(Int.max) / 2 ? $0 : nil }))
@@ -75,12 +76,14 @@ final class RunStore: RunSaving {
 
     func save(_ snapshot: RunSessionSnapshot, id: UUID) throws -> UUID {
         guard !snapshot.isSample, let run = snapshot.recordedRun else { throw StoreError.sampleRun }
-        guard validSummary(run) else { throw StoreError.invalidSummary }
+        guard validSummary(run), snapshot.goal?.isValid ?? true else { throw StoreError.invalidSummary }
         // A retry uses the same UUID. An already committed save cannot create a duplicate.
         if try row(id) != nil { refresh(); return id }
         let content = StoredRunContent(routeData: try RunPayloadCodec.encodeRoute(run.route),
                                        splitData: try RunPayloadCodec.encodeSplits(run.splits))
         let stored = StoredRun(id: id, run: run, content: content)
+        stored.goalKindRaw = snapshot.goal?.kind
+        stored.goalTarget = snapshot.goal?.target
         context.insert(stored)
         do { try context.save() }
         catch { context.rollback(); throw error }
@@ -108,6 +111,7 @@ final class RunStore: RunSaving {
                                                                 metrics: base.metrics, route: route, splits: splits))
         snapshot.storedID = id
         snapshot.healthState = HealthExportState(rawValue: row.healthStateRaw) ?? .failed
+        applyGoal(row, to: &snapshot)
         snapshot.routeIssue = routeIssue; snapshot.splitIssue = splitIssue
         return snapshot
     }
@@ -135,6 +139,14 @@ final class RunStore: RunSaving {
         refresh()
     }
 
+    private func applyGoal(_ row: StoredRun, to snapshot: inout RunSessionSnapshot) {
+        guard let kind = row.goalKindRaw else {
+            if row.goalTarget != nil { snapshot.goalIssue = "Goal details unavailable." }
+            return // Legacy records have no goal; do not manufacture an open-run selection.
+        }
+        snapshot.goal = RunGoal(kind: kind, target: row.goalTarget)
+        if snapshot.goal == nil { snapshot.goalIssue = "Goal details unavailable." }
+    }
     private func row(_ id: UUID) throws -> StoredRun? {
         var descriptor = FetchDescriptor<StoredRun>(predicate: #Predicate { $0.id == id })
         descriptor.fetchLimit = 1

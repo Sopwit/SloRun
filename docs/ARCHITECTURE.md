@@ -5,7 +5,7 @@ Xcode 27, the installed Swift 6.4 compiler in Swift 6 language mode, and an iOS 
 minimum. Development favors local-first data ownership and minimal dependencies.
 Phase 2 implements real iPhone outdoor recording with Core Location. Phase 3 adds
 native MapKit live and completed route presentation. Phase 4 adds on-device SwiftData
-persistence and real History/Home/Progress. Phase 5 adds optional Apple Health export. App networking and watch support remain deferred.
+persistence and real History/Home/Progress. Phase 5 adds optional Apple Health export. Phase 6 adds a native watchOS workout companion. App networking remains deferred.
 
 ## Current structure
 
@@ -69,7 +69,7 @@ across actors. Plain sample and running value types are nonisolated and Sendable
 appropriate. There are no detached tasks or unsafe Sendable conformances.
 
 Outdoor settings: kCLLocationAccuracyBest (not navigation mode), fitness activity,
-3-meter distanceFilter during an ongoing run, automatic pausing disabled, and visible
+3-meter distanceFilter during a default ongoing run (Phase 7 auto-pause opt-in allows stationary delivery), native automatic pausing disabled, and visible
 background location indicator. Preparation uses kCLDistanceFilterNone to obtain fresh
 stationary readiness fixes. No polling controls GPS frequency; Core Location owns it.
 
@@ -219,7 +219,7 @@ The shared Slorun scheme runs the hosted tests. Debug/Release compilation and ru
 validation use installed Xcode 27 / iOS 27 Simulator; iOS 17 remains the deployment minimum
 but is not runtime-tested here. Device signing still requires an available provisioned team.
 
-Real-time heart rate, watchOS/connectivity, weather, accounts/backend/social,
+iPhone-started heart-rate bridging, weather, accounts/backend/social,
 widgets/Live Activities, and coaching remain deferred. No third-party dependencies.
 
 ## Local persistence (Phase 4)
@@ -364,3 +364,235 @@ No network client, backend, cloud sync or analytics was added. HealthKit itself 
 Health follow the user's platform storage/sync settings. MapKit imagery retains its existing
 Apple Maps behavior. Slorun does not transmit Health/GPS data to its own service.
 Device acceptance and limitations are tracked in PHASE5_VALIDATION.md.
+
+
+## Watch companion and ownership (Phase 6)
+
+`SlorunWatch` is a single native watchOS app target (minimum watchOS 10), using Swift 6,
+SwiftUI, HealthKit and WatchKit. It is embedded in the existing iPhone app, shares the
+same signing team, and uses bundle ID `slowrunnn.Slorun.watchkitapp` with companion
+`slowrunnn.Slorun`. `WKApplication` identifies the single-target app; no legacy extension.
+`WKRunsIndependentlyOfCompanionApp` allows a Watch-owned workout without a connected phone.
+Only HealthKit entitlement and `WKBackgroundModes/workout-processing` are added on Watch.
+There is no route/GPS/location background mode or entitlement on Watch in this phase.
+
+Two intentionally separate recording modes:
+
+| Mode | Authority | Health save | Slorun local history |
+| --- | --- | --- | --- |
+| Start Free Run on iPhone | Existing RunTracker | Existing optional Phase 5 exporter | Existing SwiftData save first |
+| Start Watch Run on Watch | HKWorkoutSession + HKLiveWorkoutBuilder | Watch builder only | Not imported; explicitly deferred |
+
+A Watch receipt is never converted into RunSessionSnapshot, passed to RunStore, or
+passed to HealthExportController. No second phone Health workout is made for a mirrored
+Watch session. No iPhone session automatically starts a Watch session. No iPhone-started
+Watch HR bridge, remote lifecycle controls, import, conflict merge or bidirectional sync.
+Both devices explain that the runner should choose one recording device. A known live,
+connecting, or unconfirmed disconnected Watch recording blocks a *new* iPhone countdown
+and is checked again at GO. A previously active iPhone run is never stopped or mutated
+by mirroring callbacks; it shows an independent-recording warning. Across disconnected
+devices there is no distributed lock: the user can intentionally start different logical
+sessions on both. We cannot guarantee prevention of user-created duplicate recordings
+of the same physical activity while offline. They always have different session identities.
+
+### Watch service, UI and real metrics
+
+WatchRuntime owns one WatchWorkoutService and WatchWorkoutModel for the app lifetime.
+Views never construct HealthKit sessions. Ready, unavailable/permission failure, permission
+loading, cancellable countdown, starting, Active, Paused, finish confirmation, saving,
+Completed and unconfirmed-result screens use native scrollable SwiftUI controls.
+Start/pause/resume/success/failure haptics come from WatchKit at lifecycle boundaries.
+UI task refreshes only sample `builder.elapsedTime(at:)`; they never accumulate seconds.
+HKLiveWorkoutBuilder's collected pause/resume events remain the timing authority.
+
+Explicit Enable/Review Health requests workout **write** and heart-rate **read** only.
+Write status is checked before start. Read HR permission cannot be inspected, so there
+is no “HR access granted” state. Start creates running HKWorkoutConfiguration with
+location `.unknown`, an HKWorkoutSession, its associated live builder and a live data
+source. All default data-source types other than HR are disabled; HR collection is
+enabled explicitly. No distance, energy, route, cadence or other permission is requested.
+Neither iPhone Health permissions nor the Phase 5 export adapter are changed.
+
+Delegate methods are nonisolated because HealthKit invokes them on background queues.
+Sendable native objects/plain values are captured by Tasks explicitly hopping to MainActor;
+current session/builder object identity is checked before mutations. There are no unsafe
+Sendable conformances, preconcurrency imports, assumeIsolated calls or warning suppressions.
+A running UI appears only after collection and metadata setup succeeds. Partial setup
+failure ends/discards the incomplete builder instead of claiming a recording/save.
+
+HR uses `statistics(for: heartRate).mostRecentQuantity()` with its real sample interval end,
+converted to bpm. No readings, nonfinite/invalid values, paused state, timestamps more than
+2 seconds in the future, or readings older than 15 seconds produce unavailable display.
+Out-of-order HR never replaces a newer sample. There is no averaging, inference from time,
+random value or production sensor fake. Watch distance/pace display —; no GPS service or
+route builder exists on Watch. This deliberately avoids claiming parity with iPhone filtering,
+splits and segmented route semantics without hardware validation.
+
+### Coordination contract and mirroring
+
+`Shared/Workout` contains small Foundation/Observation contracts and the testable Watch
+presentation model, compiled for iOS and watchOS; it contains no HealthKit, SwiftData,
+Core Location or iPhone views. It is not a cross-platform executable framework for Android.
+Protocol version 1 carries a stable session UUID, `.watch` owner, monotonic UInt64 revision,
+phase, generated/start dates, exact reported elapsed time, optional real HR/date and optional
+saved Health workout UUID. Decoder caps messages at 16 KiB and validates types/values;
+completed packets require a saved workout UUID. No remote Start message exists.
+
+Local lifecycle commands carry their own UUID, session UUID, owner, expected revision and
+specific action (pause/resume/finish, never toggle). The command guard rejects duplicates,
+wrong owner/session, outdated revisions and invalid phases; pending transitions block new
+actions until native acknowledgment. Finish requires paused + explicit confirmation.
+RequestSnapshot is the only phone→Watch command and is read-only/idempotent. The iPhone
+view offers Refresh, never controls the Watch lifecycle.
+
+The iPhone mirroring receiver is registered synchronously in SlorunApp.init before local
+storage construction, so HealthKit background launches can attach early. It requests no
+authorization at launch. The Watch service starts HealthKit mirroring after collection setup.
+Mirroring failure does not stop its primary session. The native delegate receives connection
+loss; Watch offers an explicit Reconnect action without creating a new recording. Watch
+marks phone connection confirmed only after receiving a snapshot request over the channel.
+
+Repeated native callbacks for the same mirrored object are no-ops. A reconnect delivers a
+new valid mirrored object, replaces the invalid one, assigns a new connection token, and
+requests fresh state. Late callbacks/data from old objects/tokens are ignored. Versions
+reject delayed/duplicate snapshots; terminal saved receipts cannot regress to Active.
+Unknown identity while connecting and disconnected-before-first-snapshot remain explicit.
+The phone retains last reported values and expires HR; it never extrapolates a disconnected
+recording's elapsed time or claims immediate/guaranteed delivery. Explicit acknowledgment
+after checking Watch can clear an unconfirmed disconnected admission block.
+
+Sending coalesces pending snapshots and scopes transport callbacks to their generation.
+Snapshots are emitted on real HR/lifecycle events and approximately every five seconds while
+UI refresh runs. HealthKit may batch/suspend phone delivery for minutes. No WatchConnectivity
+queue, reachability promise, network backend, Live Activity or retry daemon was added.
+
+### Watch completion, recovery and duplicates
+
+Watch Finish stops activity, handles native stopped state once, ends builder collection,
+and calls finishWorkout once. Only a nonnil saved HKWorkout UUID produces Completed and
+“Saved to Apple Health.” Session end follows a best-effort completion receipt transmission;
+phone loss does not roll back the Watch Health save. The iPhone may miss that final receipt
+and must continue saying unconfirmed. “Saved to Slorun” is never used for Watch recordings.
+
+Metadata uses `SlorunSessionID`, `HKMetadataKeySyncIdentifier = slorun.watch.<UUID>` and
+sync version 1. This namespace is independent of unchanged Phase 5 identities. A small
+last-receipt UserDefaults record preserves session/revision/start/elapsed/outcome/workout
+UUID for recovery, with HR and its date stripped. It is not a workout history database or
+an import queue. Identity is recorded before starting; the save intent is recorded before
+Health commit. UserDefaults is best-effort OS persistence, not a transactional commit log.
+
+On launch and the WKApplication recovery callback, the retained service attempts native
+recoverActiveWorkoutSession; recovered primary/builder resources are reused rather than
+creating another workout. Metadata/last receipt recovers identity/revision. A saved receipt
+is a historical save acknowledgment, not proof that a user hasn't subsequently deleted it
+in Health. With no active primary, an unfinished receipt queries only this app's own Health
+workout by stable metadata. A found workout confirms completion; empty/error results are
+unconfirmed. A stopped/recovered or ambiguous save is never re-finished automatically.
+A missing identity blocks adoption rather than starting a replacement. Recovery and
+physical background behavior remain unvalidated without a Watch runtime/device.
+
+No schema changes, Phase 5 idempotency changes, shared database containers, cloud/analytics,
+Health/GPS logging or unrelated product features were added. Physical acceptance and the
+SDK/runtime distinction are maintained in PHASE6_VALIDATION.md.
+
+
+## Native iPhone running experience (Phase 7)
+
+Watch development and mirroring are frozen at Phase 6. No Watch/shared transport/project
+configuration changes are part of Phase 7. iPhone remains SwiftUI/Core Location/MapKit/
+SwiftData/HealthKit; Android remains a separate Kotlin/Compose implementation.
+
+### Goals and preferences
+
+RunGoal is a small numeric domain value: explicit open run, distance in meters, or active
+duration in seconds. Preparation selects it before countdown. RunOptions freezes goal,
+auto-pause and kilometer alerts for that session; changing settings cannot edit an active
+run. Goals do not finish, pause, save or export a run. Live progress uses the existing
+tracker's accepted distance and exact monotonic active duration; completion/history use
+the original recorded totals. A progress bar clamps at 100%, while actual values continue
+past the target and remain visible. Open has no manufactured percentage or target.
+
+AppRootView owns local observable RunPreferences, injected into iPhone features. Auto-pause
+is off by default, kilometer alerts on, default goal open. UserDefaults stores the two
+booleans and a versioned Codable default goal. Invalid preference payloads fall back to open.
+Running Settings is available from Profile and preparation and explains accuracy, battery,
+continued paused GPS, and that changes apply to the next run. Goal selection for one run
+does not silently replace the user's default. No accounts/cloud/dependencies are added.
+
+### Auto-pause evidence and orchestration
+
+AutoPausePolicy is plain Swift movement evidence; it is not another running engine or GPS
+filter. RunTracker and LocationFilter implementations and thresholds are unchanged.
+During recording it consumes only points RunTracker actually accepted, and only with precise
+location permission/no current service issue. Its stricter decision eligibility does not
+change which fixes enter the original route or distance:
+
+- horizontal accuracy <=10 m, timestamp age 0–3 s, evidence gaps <=5 s;
+- >=15 s stationary within 4 m of an anchor, >=6 fixes;
+- reported speed >0.5 m/s breaks stillness evidence; unknown speed is not fabricated as zero;
+- the first pause is inhibited until 20 s after run start; another pause is inhibited until
+  20 s after any resume;
+- rejection, service interruption, reduced permission, aged/poor evidence and evidence gaps
+  reset the decision window. No timer or absence of fixes can prove stillness.
+
+On an automatic decision, RunSessionModel calls the original tracker.pause(at:) at the
+current monotonic instant. The detection window is not retroactively removed from active
+time. Manual pause has a distinct reason and never auto-resumes. Native GPS remains on
+while paused as it already did; this has a battery cost. Slow walking/noisy GPS/OS distance-filter delivery may delay or prevent detection.
+
+While automatically paused, independent *movement probes* pass the same LocationFilter
+quality/order/speed gates. They never enter RunTracker, route, distance, pace or splits.
+Resume needs >=5 s, >=4 fixes, >=3 consecutive >=1 m increases in anchor displacement,
+>=max(12 m, twice anchor/current accuracy) displacement, >=1 m/s average outward movement,
+and >=0.8 m/s reported speed if known. Stationary/non-forward probes reseed that window.
+A single jump does not resume. Poor GPS/outages clear the window. Manual Resume remains
+available, and finish confirmation cannot be dismissed by auto-resume.
+
+Resume calls the original tracker.resume(at:), clears the probe, resets the cooldown, and
+waits for the next recorded fix to establish a fresh baseline. No paused movement or route
+bridge is added. Existing tracker semantics preserve active-time, current pace, elevation,
+splits and route gaps. Detection is a conservative GPS heuristic requiring physical tuning;
+it cannot guarantee flawless stop/start detection or distinguish every slow walk/drift.
+
+### Kilometer milestones and active presentation
+
+Newly appended RunTracker.splits are the sole kilometer event source. RunSessionModel emits
+one RunMilestone per split, retaining original split values and a monotonic event instant.
+A model-owned delivery cursor lets UI reconstruction/Map switching/pause/resume claim each
+notification only once. Turning alerts off suppresses haptic/visual/VoiceOver delivery but
+never changes splits. Milestone visual notices expire after 8 monotonic seconds. Pending
+notifications are in-memory, not a durable background notification service; no audio coaching.
+
+Active Metrics retains current pace first, then distance and elapsed active time, followed
+by goal progress for a selected target. Map switching and bottom pause/resume/finish controls
+remain. Goal status is also accessible on Map. Auto-paused and manual paused states have
+separate copy; native Resume remains available. A kilometer notice is visible, requests a
+system haptic when available, and posts a VoiceOver announcement without claiming delivery
+when the app/system is suspended. No new motion animation or Reduce Motion exception.
+
+### Goal persistence and compatibility
+
+RunSessionSnapshot carries optional goal metadata outside RecordedRun/RunTracker. V3 adds
+optional primitive goalKindRaw/goalTarget to StoredRun. Frozen V1/V2 model definitions remain;
+RunMigrationPlan explicitly lists lightweight V1→V2→V3 stages. Accepted route/split payloads
+stay at version 1, and Health export fields/identities remain unchanged. Summary reads use
+primitive goal fields without decoding route blobs.
+
+New completed sessions persist an explicit open/distance/duration selection. Legacy nil
+metadata stays nil and detail says No goal recorded; it is not reinterpreted as a historical
+open-run choice. Unsupported/corrupt goal fields show unavailable goal details while valid
+run metrics/maps/history remain readable. Reached/not-reached is derived from frozen actual
+metrics, not stored as a second outcome value. No new Health metadata, export permissions,
+export algorithms or duplicate-prevention behavior are added.
+
+See PHASE7_VALIDATION.md for deterministic tests, on-disk migrations, simulator evidence,
+remaining iPhone acceptance, known auto-pause limits and preservation of the frozen Watch files.
+
+
+Phase 7 simulator evidence showed that the default native 3 m delivery gate suppresses
+stationary fixes. Auto-pause therefore explicitly opts into `kCLDistanceFilterNone` only
+at GO; default runs keep the original 3 m delivery gate. Finish/cancel reset monitoring.
+This is an acquisition setting, not a change to LocationFilter acceptance or RunTracker
+calculation thresholds. Core Location still owns cadence and may throttle updates; no
+fixed-rate delivery is promised. More stationary callbacks can use more battery, which
+Running Settings explains. Tests protect the default delivery policy and opt-in lifecycle.

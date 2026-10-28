@@ -7,6 +7,7 @@ struct RunSessionView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AccessibilityFocusState private var statusFocused: Bool
+    private let watchMirror = WatchMirrorReceiver.shared
     private enum Display: String, CaseIterable { case metrics = "Metrics", map = "Map" }
     @State private var display: Display = .metrics
     @ScaledMetric(relativeTo: .largeTitle) private var countdownSize = 112
@@ -66,6 +67,15 @@ struct RunSessionView: View {
             statusFocused = true
             if state == .preparing { dismissSession() }
         }
+        .onChange(of: model.milestones.count, initial: true) { _, _ in
+            while let event = model.takeNextMilestoneNotification() {
+                UINotificationFeedbackGenerator().notificationOccurred(.success)
+                if UIAccessibility.isVoiceOverRunning {
+                    UIAccessibility.post(notification: .announcement,
+                        argument: String(localized: "Kilometer \(event.id) completed"))
+                }
+            }
+        }
         .onChange(of: model.countdownStep) { _, step in
             if UIAccessibility.isVoiceOverRunning {
                 UIAccessibility.post(notification: .announcement, argument: step.display)
@@ -114,6 +124,9 @@ struct RunSessionView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: SlorunSpacing.standard) {
                         status
+                        if model.options.goal != .open {
+                            RunGoalStatusView(goal: model.options.goal, progress: model.goalProgress)
+                        }
                         RunRouteMapView(route: model.routeGeometry, live: true,
                                         paused: model.state != .active, trackingMessage: model.trackingMessage)
                             .frame(minHeight: 360)
@@ -144,10 +157,22 @@ struct RunSessionView: View {
 
     private var status: some View {
         VStack(alignment: .leading, spacing: SlorunSpacing.small) {
-            Text(model.state == .active ? "Running" : "Paused")
+            Text(model.state == .active ? "Running" : (model.pauseReason == .automatic ? "Auto-paused" : "Paused"))
                 .font(.title.weight(.bold))
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityFocused($statusFocused)
+            if model.state == .paused, model.pauseReason == .automatic {
+                Text("Steady movement with good GPS can resume your run. You can also tap Resume.")
+                    .font(.body).foregroundStyle(.secondary)
+            }
+            if let event = model.recentMilestone {
+                Label("Kilometer \(event.id) completed", systemImage: "flag.checkered")
+                    .font(.headline).accessibilityAddTraits(.updatesFrequently)
+            }
+            if watchMirror.state.blocksPhoneStart {
+                Text("A separate Watch workout is connected or unconfirmed. This iPhone recording stays independent. Check your Watch to avoid recording the same run twice.")
+                    .font(.body).foregroundStyle(.secondary)
+            }
             if model.state == .active, let message = model.trackingMessage {
                 Text(message).font(.body).foregroundStyle(.secondary)
             }
@@ -161,6 +186,9 @@ struct RunSessionView: View {
                 RunMetricView(title: "Current Pace", value: model.snapshot.currentPace, unit: "minutes per kilometer", prominent: true)
                 RunMetricView(title: "Distance", value: model.snapshot.distance, unit: "kilometers")
                 RunMetricView(title: "Elapsed Time", value: model.snapshot.elapsedTime, unit: "minutes and seconds")
+                if model.options.goal != .open {
+                    RunGoalStatusView(goal: model.options.goal, progress: model.goalProgress)
+                }
                 if let heartRate = model.snapshot.heartRate {
                     RunMetricView(title: "Heart Rate", value: heartRate.formatted(), unit: "beats per minute")
                 }

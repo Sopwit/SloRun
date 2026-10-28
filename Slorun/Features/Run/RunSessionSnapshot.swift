@@ -18,6 +18,8 @@ struct RunSessionSnapshot {
     let elapsedSeconds: Int
     let heartRate: Int?
     let splits: [Split]
+    var goal: RunGoal? = nil
+    var goalIssue: String?
     var healthState: HealthExportState = .notConfigured
     var storedID: UUID?
     var routeIssue: String?
@@ -60,6 +62,10 @@ struct RunSessionSnapshot {
         elevationIsComplete = recorded.metrics.elevationIsComplete
     }
 
+    var goalProgress: RunGoalProgress? {
+        goal?.progress(distanceMeters: recordedRun?.metrics.distanceMeters ?? distanceKilometers * 1000,
+                       activeSeconds: recordedRun?.metrics.activeSeconds ?? Double(elapsedSeconds))
+    }
     var distance: String { distanceKilometers.formatted(.number.precision(.fractionLength(2))) }
     var currentPace: String { currentPaceSecondsPerKilometer.map(Self.clock) ?? "—" }
     var averagePace: String {
