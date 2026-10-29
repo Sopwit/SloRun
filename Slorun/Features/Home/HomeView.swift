@@ -12,38 +12,39 @@ struct HomeView: View {
                 VStack(alignment: .leading, spacing: SlorunSpacing.small) {
                     Text(Date.now, format: .dateTime.weekday(.wide).month(.abbreviated).day())
                         .font(.subheadline).foregroundStyle(.secondary)
-                    Text("Make time for your next run.").font(.largeTitle.weight(.bold)).accessibilityAddTraits(.isHeader)
+                    Text("Make time for your next run.").font(SlorunTypography.hero).accessibilityAddTraits(.isHeader)
                 }
                 Button(action: openRun) {
-                    Text("Free Run").font(.headline).frame(maxWidth: .infinity, minHeight: 44)
+                    Label("Free Run", systemImage: "figure.run")
                 }
                 .buttonStyle(SlorunPrimaryButtonStyle())
                 .accessibilityHint("Opens Run preparation. Does not start recording.")
                 RunRecoveryNotice()
                 RunStoreNotice()
                 if store.historyError == nil {
-                    VStack(alignment: .leading, spacing: SlorunSpacing.medium) {
-                        Text("This week").font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
+                    SlorunCard {
+                        SlorunSectionHeading("This week")
                         Text(format.distance(meters: week.totalDistance * 1000))
-                            .font(.largeTitle.weight(.bold)).monospacedDigit()
+                            .font(SlorunTypography.hero).monospacedDigit()
                         Text("\(week.runs.count) saved \(week.runs.count == 1 ? "run" : "runs")")
                     }
                 }
-                Text("Recent activity").font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
+                SlorunSectionHeading("Recent activity")
                 if store.history.isEmpty, store.historyError == nil {
                     ContentUnavailableView("No saved runs", systemImage: "figure.run",
                                            description: Text("Finish a Free Run to see your activity here."))
                 }
                 ForEach(Array(store.history.prefix(3))) { entry in
                     NavigationLink { StoredRunDetailView(id: entry.id) } label: {
-                        RunSummaryRow(run: entry.snapshot).foregroundStyle(.primary)
+                        SlorunCard { RunSummaryRow(run: entry.snapshot).foregroundStyle(.primary) }
                     }
-                    Divider()
                 }
-                NavigationLink("Run History") { RunHistoryView() }.buttonStyle(.bordered)
+                NavigationLink("Run History") { RunHistoryView() }.buttonStyle(SlorunSecondaryButtonStyle())
                 TrainingHomeCard()
             }
+            .frame(maxWidth: SlorunLayout.readingWidth, alignment: .leading)
             .padding(SlorunSpacing.standard)
+            .frame(maxWidth: .infinity)
         }
         .background(SlorunTheme.background)
         .navigationTitle("Home")

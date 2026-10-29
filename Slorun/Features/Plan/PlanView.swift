@@ -7,7 +7,7 @@ struct PlanView: View {
     private var training: TrainingStore { store.training }
     var body: some View {
         List {
-            if let error = training.error { Section { Text(error); Button("Retry") { store.refresh() } } }
+            if let error = training.error { Section { SlorunFeedback(title: "Plans unavailable", message: error, kind: .error); Button("Retry") { store.refresh() } } }
             if training.invalidPlanCount > 0 {
                 Section { Text("\(training.invalidPlanCount) plan records are unavailable. Your data has been retained.") }
             }
@@ -18,7 +18,7 @@ struct PlanView: View {
                     ContentUnavailableView("No active plan", systemImage: "calendar", description: Text("Create a suggested schedule or resume a paused plan. Free Run is always available."))
                 }
             }
-            Section { Button("Create Plan") { creating = true } }
+            Section { Button { creating = true } label: { Label("Create Plan", systemImage: "plus.circle") }.frame(minHeight: 44) }
             let previous = training.plans.filter { $0.lifecycle != .active }
             if !previous.isEmpty {
                 Section("Drafts and previous plans") {
@@ -37,7 +37,7 @@ struct TrainingPlanSummary: View {
     let plan: TrainingPlan
     var now: Date = .now
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: SlorunSpacing.small) {
             Text(plan.title).font(.headline)
             Text(plan.isEnded(now: now) ? "Schedule ended" : plan.lifecycle.rawValue.capitalized)
             Text("Week \(plan.week(now: now)) of \(plan.configuration.weeks) · \(plan.configuration.daysPerWeek) days/week")
@@ -173,7 +173,7 @@ struct TrainingWorkoutRow: View {
     let workout: TrainingWorkout
     var now: Date = .now
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: SlorunSpacing.small) {
             Text(plan.configuration.date(dayOffset: workout.dayOffset), format: plan.configuration.scheduleDateFormat)
             Text(workout.kind.title).font(.headline)
             if workout.targetMinutes > 0 { Text("Suggested: \(workout.targetMinutes) min") }

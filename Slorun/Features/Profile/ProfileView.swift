@@ -11,7 +11,7 @@ struct ProfileView: View {
         List {
             Section("Local profile") {
                 if let issue = profile.issue {
-                    Text(issue); Button("Retry Profile") { profile.reload() }
+                    SlorunFeedback(title: "Profile unavailable", message: issue, kind: .error); Button("Retry Profile") { profile.reload() }
                 } else if let value = profile.profile {
                     ProfilePortrait(data: value.photoJPEG)
                     Text(value.displayName ?? String(localized: "Your local profile")).font(.headline)
@@ -86,7 +86,7 @@ struct ProfileEditorView: View {
     var body: some View {
         Form {
             Section("Optional profile details") {
-                TextField("Display name (optional)", text: $name)
+                SlorunTextInput(title: "Display name (optional)", text: $name)
                     .textContentType(.nickname).textInputAutocapitalization(.words)
                     .focused($nameFocused).submitLabel(.done).onSubmit { nameFocused = false }
                     .accessibilityHint("At most 60 characters. Stored only on this iPhone.")
@@ -95,11 +95,11 @@ struct ProfileEditorView: View {
                 PhotosPicker(selection: $selectedPhoto, matching: .images, photoLibrary: .shared()) {
                     Label("Choose Photo", systemImage: "photo") .frame(minHeight: 44)
                 }.disabled(loadingPhoto)
-                if loadingPhoto { SwiftUI.ProgressView("Preparing photo…") }
+                if loadingPhoto { SlorunFeedback(title: "Preparing photo…", message: "Your selected image is being resized.", kind: .loading) }
                 if photo != nil { Button("Remove Photo", role: .destructive) { photo = nil; selectedPhoto = nil }.frame(minHeight: 44) }
                 Text("Optional. Selected images up to 10 MB are resized to at most 512 pixels and stored as a JPEG up to 400 KB without original photo metadata. Changes apply only when saved.").font(.footnote).foregroundStyle(.secondary)
             }
-            if let error { Section { Text(error).foregroundStyle(.red).accessibilityAddTraits(.isStaticText) } }
+            if let error { Section { SlorunFeedback(title: "Changes not saved", message: error, kind: .error) } }
         }
         .navigationTitle("Edit Profile")
         .toolbar {

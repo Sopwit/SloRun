@@ -13,24 +13,32 @@ struct ProgressView: View {
             VStack(alignment: .leading, spacing: SlorunSpacing.large) {
                 if !store.training.plans.isEmpty {
                     VStack(alignment: .leading, spacing: SlorunSpacing.standard) {
-                        Text("Training adherence").font(.title2.weight(.semibold))
+                        SlorunSectionHeading("Training adherence")
                         ForEach(store.training.plans.filter { $0.lifecycle != .draft }) { plan in
                             NavigationLink { TrainingPlanDetailView(id: plan.id) } label: { TrainingPlanSummary(plan: plan).foregroundStyle(.primary) }
                         }
                     }
                 }
-                Text("Recorded running performance").font(.title2.weight(.semibold))
+                SlorunSectionHeading("Recorded running performance")
                 RunStoreNotice()
                 if store.historyError == nil {
-                    Picker("Period", selection: $period) {
-                        ForEach(ProgressPeriod.allCases, id: \.self) { Text($0.title).tag($0) }
+                    if dynamicTypeSize.isAccessibilitySize {
+                        Picker("Period", selection: $period) {
+                            ForEach(ProgressPeriod.allCases, id: \.self) { Text($0.title).tag($0) }
+                        }
+                        .pickerStyle(.menu)
+                        .frame(minHeight: 44)
+                    } else {
+                        Picker("Period", selection: $period) {
+                            ForEach(ProgressPeriod.allCases, id: \.self) { Text($0.title).tag($0) }
+                        }
+                        .pickerStyle(.segmented)
+                        .frame(minHeight: 44)
                     }
-                    .pickerStyle(.segmented)
-                    .frame(minHeight: 44)
                     Text("\(summary.start.formatted(date: .abbreviated, time: .omitted)) – \(summary.end.formatted(date: .abbreviated, time: .omitted))")
                         .font(.headline)
                     Text(format.distance(meters: summary.totalDistance * 1000))
-                        .font(.largeTitle.weight(.bold)).monospacedDigit().accessibilityAddTraits(.isHeader)
+                        .font(SlorunTypography.hero).monospacedDigit().accessibilityAddTraits(.isHeader)
                     Text("\(summary.runs.count) saved \(summary.runs.count == 1 ? "run" : "runs") this \(period.title.lowercased())").font(.headline)
                     Text("Active duration: \(RunSessionSnapshot.clock(Int(min(Double(Int.max / 2), summary.runs.reduce(0) { $0 + ($1.snapshot.recordedRun?.metrics.activeSeconds ?? 0) }))))")
                     if let prior = summary.comparisonDistance {
@@ -59,7 +67,7 @@ struct ProgressView: View {
                             Text("\(sample.date.formatted(.dateTime.month(.abbreviated).day())): \(format.distance(meters: sample.kilometers * 1000))")
                         }
                     }
-                    Text("Personal records").font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
+                    SlorunSectionHeading("Personal records")
                     if let longest = RunStatistics.longestRun(store.history) {
                         LabeledContent("Longest saved run", value: format.distance(meters: longest * 1000))
                     } else { Text("Record a run to establish your longest distance.").foregroundStyle(.secondary) }
@@ -67,15 +75,16 @@ struct ProgressView: View {
                         LabeledContent("Fastest completed 1K split", value: RunSessionSnapshot.clock(Int(fastest.rounded())))
                         Text("Uses recorded active split time.").font(.caption).foregroundStyle(.secondary)
                     } else { Text("A completed kilometer split is needed for a 1K record.").foregroundStyle(.secondary) }
-                    Text("Recent activity").font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
+                    SlorunSectionHeading("Recent activity")
                     ForEach(Array(store.history.prefix(3))) { entry in
-                        NavigationLink { StoredRunDetailView(id: entry.id) } label: { RunSummaryRow(run: entry.snapshot).foregroundStyle(.primary) }
-                        Divider()
-                    }
+                        NavigationLink { StoredRunDetailView(id: entry.id) } label: { SlorunCard { RunSummaryRow(run: entry.snapshot).foregroundStyle(.primary) } }
+                        }
                 }
-                NavigationLink("Run History") { RunHistoryView() }.buttonStyle(.bordered)
+                NavigationLink("Run History") { RunHistoryView() }.buttonStyle(SlorunSecondaryButtonStyle())
             }
+            .frame(maxWidth: SlorunLayout.readingWidth, alignment: .leading)
             .padding(SlorunSpacing.standard)
+            .frame(maxWidth: .infinity)
         }
         .background(SlorunTheme.background)
         .navigationTitle("Progress")
