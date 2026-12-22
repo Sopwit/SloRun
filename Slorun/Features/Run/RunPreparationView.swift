@@ -35,6 +35,7 @@ struct RunPreparationView: View {
     private var configuration: RunOptions {
         RunOptions(goal: trainingIntent?.goal ?? goal, autoPause: preferences.autoPause,
                    kilometerAlerts: preferences.kilometerAlerts, plannedWorkout: trainingIntent?.plannedWorkout,
+                   structuredWorkout: trainingIntent?.structuredWorkout,
                    assistant: preferences.assistant)
     }
     private var canStart: Bool {
@@ -81,7 +82,30 @@ struct RunPreparationView: View {
 
                 SlorunCard {
                     SlorunSectionHeading(LocalizedStringKey(configuration.mode.title))
-                    if let planned = configuration.plannedWorkout {
+                    if let structured = configuration.structuredWorkout {
+                        VStack(alignment: .leading, spacing: SlorunSpacing.small) {
+                            Label(structured.name, systemImage: structured.category.systemImage)
+                                .font(.headline)
+                            StructuredWorkoutSummaryView(summary: structured.summary, format: format)
+                            if structured.summary.hasTargetPace {
+                                Label("Includes optional target pace ranges", systemImage: "gauge.with.needle")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            if let planned = configuration.plannedWorkout {
+                                if plannedWorkoutIsAvailable {
+                                    Text("Linked to \(planned.title). Confirm the workout association after saving.")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                } else {
+                                    Text("This planned workout is no longer available. Choose a different workout or switch to Free Run.")
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                            Button("Switch to Free Run") { trainingIntent?.clear(); goal = .open }
+                                .buttonStyle(SlorunSecondaryButtonStyle())
+                        }
+                    } else if let planned = configuration.plannedWorkout {
                         Text(planned.title).font(.headline)
                         Text(format.goalTitle(configuration.goal))
                         if plannedWorkoutIsAvailable {
@@ -148,7 +172,9 @@ struct RunPreparationView: View {
             }
         }
         .onAppear {
-            if let intentGoal = trainingIntent?.goal, trainingIntent?.plannedWorkout == nil {
+            if let intentGoal = trainingIntent?.goal,
+               trainingIntent?.plannedWorkout == nil,
+               trainingIntent?.structuredWorkout == nil {
                 goal = intentGoal
             } else if previousDefault != preferences.defaultGoal {
                 goal = preferences.defaultGoal
@@ -156,7 +182,9 @@ struct RunPreparationView: View {
             }
         }
         .onChange(of: trainingIntent?.requestID) { _, _ in
-            if let intentGoal = trainingIntent?.goal, trainingIntent?.plannedWorkout == nil {
+            if let intentGoal = trainingIntent?.goal,
+               trainingIntent?.plannedWorkout == nil,
+               trainingIntent?.structuredWorkout == nil {
                 goal = intentGoal
                 trainingIntent?.clear()
             }
@@ -174,7 +202,7 @@ struct RunPreparationView: View {
     }
 
     private var preparationRecommendation: RunRecommendation? {
-        guard configuration.plannedWorkout == nil else { return nil }
+        guard configuration.plannedWorkout == nil, configuration.structuredWorkout == nil else { return nil }
         let weatherNote: RecommendationWeatherNote?
         if preferences.showWeather,
            let reading = weather?.reading(for: model.weatherRegion, at: model.displayInstant.date),
@@ -192,6 +220,7 @@ struct RunPreparationView: View {
             validRunIDs: store.training.validRunIDs,
             defaultGoal: preferences.defaultGoal,
             format: format,
+            structuredWorkouts: store.workoutLibrary.workouts,
             weatherNote: weatherNote,
             dismissedIDs: dismissals?.dismissedIDs ?? [],
             now: model.displayInstant.date
@@ -207,7 +236,12 @@ struct RunPreparationView: View {
         switch action {
         case .preparePlannedWorkout(_, let workoutID, _, _):
             if let workout = store.training.active?.workouts.first(where: { $0.id == workoutID }) {
-                trainingIntent?.prepare(workout)
+                let linked = workout.structuredWorkoutID.flatMap { store.workoutLibrary.workout(id: $0) }
+                trainingIntent?.prepare(workout, structuredWorkout: linked)
+            }
+        case .prepareStructuredWorkout(let structuredID, _):
+            if let structured = store.workoutLibrary.workout(id: structuredID) {
+                trainingIntent?.prepareStructuredWorkout(structured)
             }
         case .prepareGoal(let suggestedGoal):
             trainingIntent?.clear()

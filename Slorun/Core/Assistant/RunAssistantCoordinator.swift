@@ -106,11 +106,12 @@ final class RunAssistantCoordinator {
     private func hapticPattern(for kind: RunFeedbackEvent.Kind) -> HapticPattern? {
         switch kind {
         case .countdownCompleted: .countdownComplete
-        case .distanceMilestone: .milestone
-        case .goalAchieved: .goalAchieved
+        case .distanceMilestone, .workoutSegmentStarted, .workoutSegmentCompleted: .milestone
+        case .goalAchieved, .structuredWorkoutCompleted: .goalAchieved
         case .pausedManually, .pausedAutomatically: .pause
         case .resumedManually, .resumedAutomatically: .resume
-        case .sessionStarted, .timeMilestone, .goalProgressMilestone, .gpsDegraded, .gpsRestored, .sessionCompleted:
+        case .sessionStarted, .timeMilestone, .goalProgressMilestone, .gpsDegraded, .gpsRestored, .sessionCompleted,
+             .structuredWorkoutStarted, .workoutSegmentApproaching, .workoutRepetitionChanged, .workoutPaceStatus:
             nil
         }
     }

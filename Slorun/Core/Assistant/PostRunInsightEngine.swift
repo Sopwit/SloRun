@@ -3,6 +3,7 @@ import Foundation
 nonisolated struct PostRunInsight: Identifiable, Equatable, Sendable {
     enum Kind: String, Equatable, Sendable {
         case goalOutcome
+        case structuredWorkout
         case splitSummary
         case comparableRun
         case weeklyContribution
@@ -71,6 +72,21 @@ enum PostRunInsightEngine {
                     detail: String(localized: "\(Int((progress.fraction * 100).rounded(.down)))% completed · \(remainingText) short of target.")
                 ))
             }
+        }
+
+        // 1b. Structured workout execution summary.
+        if let workoutResult = snapshot.structuredWorkoutResult {
+            let total = workoutResult.segmentResults.count
+            var detail = String(localized: "\(workoutResult.snapshot.name): \(workoutResult.completedSegmentCount) of \(total) segments completed.")
+            if workoutResult.skippedSegmentCount > 0 {
+                detail += " " + String(localized: "\(workoutResult.skippedSegmentCount) skipped.")
+            }
+            items.append(PostRunInsight(
+                id: "structured-workout",
+                kind: .structuredWorkout,
+                title: workoutResult.status.title,
+                detail: detail
+            ))
         }
 
         // 2. Planned workout association.

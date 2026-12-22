@@ -69,6 +69,7 @@ final class RunSessionModel {
     private(set) var state: State = .preparing
     private(set) var countdownStep: CountdownStep = .three
     private(set) var tracker = RunTracker()
+    private(set) var workoutEngine: StructuredWorkoutEngine?
     private(set) var routeGeometry = RunRouteGeometry()
     private(set) var lastCompletedSnapshot: RunSessionSnapshot?
     private(set) var displayInstant: RunInstant
@@ -127,6 +128,29 @@ final class RunSessionModel {
                                       activelyTracking: true)
     }
 
+    var workoutProgress: StructuredWorkoutLiveProgress? {
+        guard let workoutEngine else { return nil }
+        return workoutEngine.progress(using: tracker.metrics(at: displayInstant))
+    }
+
+    func completeCurrentWorkoutSegment() {
+        guard state == .active || state == .paused, workoutEngine != nil else { return }
+        refresh()
+        let live = tracker.metrics(at: displayInstant)
+        guard let transitions = workoutEngine?.completeCurrentSegment(metrics: live) else { return }
+        emitWorkoutTransitions(transitions)
+        captureCheckpoint(force: true)
+    }
+
+    func skipCurrentWorkoutSegment() {
+        guard state == .active || state == .paused, workoutEngine != nil else { return }
+        refresh()
+        let live = tracker.metrics(at: displayInstant)
+        guard let transitions = workoutEngine?.skipCurrentSegment(metrics: live) else { return }
+        emitWorkoutTransitions(transitions)
+        captureCheckpoint(force: true)
+    }
+
     var recentlyAutoResumed: Bool {
         guard state == .active, let automaticResumeAt else { return false }
         return (0...8).contains(displayInstant.seconds - automaticResumeAt)
@@ -166,6 +190,7 @@ final class RunSessionModel {
     }
     private func evaluateActiveFeedback() {
         guard state == .active else { return }
+        evaluateStructuredWorkout()
         let events = feedbackTracker.evaluateActiveUpdate(
             sessionID: sessionID,
             at: displayInstant.seconds,
@@ -175,6 +200,42 @@ final class RunSessionModel {
         )
         if !events.isEmpty {
             feedbackEvents.append(contentsOf: events)
+        }
+    }
+    private func evaluateStructuredWorkout() {
+        guard workoutEngine != nil else { return }
+        let live = tracker.metrics(at: displayInstant)
+        let transitions = workoutEngine?.update(
+            metrics: live,
+            at: displayInstant.seconds,
+            isPaused: state != .active,
+            hasGPSIssue: trackingIssue != nil
+        ) ?? []
+        emitWorkoutTransitions(transitions)
+    }
+    private func emitWorkoutTransitions(_ transitions: [StructuredWorkoutTransition]) {
+        guard !transitions.isEmpty, let workoutName = workoutEngine?.snapshot.name else { return }
+        for transition in transitions {
+            switch transition {
+            case .segmentApproachingCompletion(let step, let remSec, let remMeters):
+                emitFeedback(.workoutSegmentApproaching(step: step, remainingSeconds: remSec, remainingMeters: remMeters))
+            case .segmentCompleted(let completed, let next):
+                emitFeedback(.workoutSegmentCompleted(role: completed.role, nextStep: next))
+            case .segmentSkipped(_, let next):
+                if let next {
+                    emitFeedback(.workoutSegmentStarted(step: next))
+                }
+            case .repetitionChanged(let step):
+                emitFeedback(.workoutRepetitionChanged(step: step))
+            case .paceStatusChanged(let status, let targetPace):
+                emitFeedback(.workoutPaceStatus(status: status, targetPace: targetPace))
+            case .workoutCompleted(let completedCount, let skippedCount):
+                emitFeedback(.structuredWorkoutCompleted(
+                    workoutName: workoutName,
+                    completedSegments: completedCount,
+                    skippedSegments: skippedCount
+                ))
+            }
         }
     }
     @discardableResult
@@ -288,6 +349,7 @@ final class RunSessionModel {
         refresh()
         guard state == .preparing, readiness == .ready, options.isValid, canStart(), checkpoints?.blocksNewRun != true else { return }
         tracker = RunTracker()
+        workoutEngine = nil
         routeGeometry = RunRouteGeometry()
         sessionID = UUID()
         milestones = []; deliveredMilestones = 0; resumeProbe = nil; pauseReason = .manual
@@ -308,13 +370,26 @@ final class RunSessionModel {
             guard readiness == .ready, options.isValid, canStart(), checkpoints?.blocksNewRun != true else { cancelCountdown(); return }
             pendingSaveID = UUID()
             tracker.start(at: displayInstant)
+            if let structured = options.structuredWorkout,
+               let snapshot = structured.makeSnapshot(capturedAt: displayInstant.date) {
+                workoutEngine = StructuredWorkoutEngine(
+                    snapshot: snapshot,
+                    initialMetrics: tracker.metrics(at: displayInstant)
+                )
+            } else {
+                workoutEngine = nil
+            }
             autoPausePolicy.reset(at: displayInstant)
             location.setMovementMonitoring(options.autoPause)
             location.startUpdates(background: true)
             state = .active
             feedbackTracker.reset(sessionID: sessionID)
             emitFeedback(.countdownCompleted)
-            emitFeedback(.sessionStarted)
+            if let engine = workoutEngine, let firstStep = engine.currentStep {
+                emitFeedback(.structuredWorkoutStarted(workoutName: engine.snapshot.name, firstStep: firstStep))
+            } else {
+                emitFeedback(.sessionStarted)
+            }
             captureCheckpoint(force: true)
         }
     }
@@ -333,6 +408,7 @@ final class RunSessionModel {
         tracker.pause(at: displayInstant)
         pauseReason = reason
         state = .paused
+        evaluateStructuredWorkout()
         resumeProbe = nil
         autoPausePolicy.invalidate()
         emitFeedback(reason == .automatic ? .pausedAutomatically : .pausedManually)
@@ -370,6 +446,11 @@ final class RunSessionModel {
         lastCompletedSnapshot?.goal = options.goal
         lastCompletedSnapshot?.plannedWorkout = options.plannedWorkout
         lastCompletedSnapshot?.timing = tracker.timing(at: displayInstant)
+        if let engine = workoutEngine {
+            let result = engine.finalize(metrics: run.metrics)
+            lastCompletedSnapshot?.structuredWorkoutResult = result
+            lastCompletedSnapshot?.structuredWorkoutName = result.snapshot.name
+        }
         location.stopUpdates()
         location.setMovementMonitoring(false)
         checkingGPS = false
@@ -420,13 +501,39 @@ final class RunSessionModel {
         case .finishConfirmation: phase = .finishConfirmation
         default: phase = .finishedPendingSave
         }
-        do { try checkpoints.write(RunCheckpoint(sessionID: id, phase: phase, run: run, goal: options.goal), at: displayInstant.seconds) }
+        let workoutName = workoutEngine?.snapshot.name
+        let stepSummary: String?
+        if let engine = workoutEngine {
+            if engine.isWorkoutCompleted {
+                stepSummary = String(localized: "All workout segments completed")
+            } else if let step = engine.currentStep {
+                stepSummary = String(localized: "Step \(step.stepIndex + 1) of \(step.totalSteps): \(step.displayTitle)")
+            } else {
+                stepSummary = nil
+            }
+        } else {
+            stepSummary = nil
+        }
+        do {
+            try checkpoints.write(
+                RunCheckpoint(
+                    sessionID: id,
+                    phase: phase,
+                    run: run,
+                    goal: options.goal,
+                    structuredWorkoutName: workoutName,
+                    structuredWorkoutStepSummary: stepSummary
+                ),
+                at: displayInstant.seconds
+            )
+        }
         catch { /* CheckpointStore retains a visible issue. Recording/local save remain authoritative. */ }
     }
     func reset() {
         guard state == .completed else { return }
         if store != nil, lastCompletedSnapshot?.storedID == nil { return }
         tracker = RunTracker()
+        workoutEngine = nil
         routeGeometry = RunRouteGeometry()
         state = .preparing
         countdownStep = .three

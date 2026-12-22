@@ -34,6 +34,14 @@ struct RunRecoveryView: View {
                     LabeledContent("Accepted distance", value: format.distance(meters: checkpoint.distanceMeters))
                     LabeledContent("Captured active time", value: DistanceFormat.clock(checkpoint.activeSeconds))
                     Text(format.goalTitle(checkpoint.goal))
+                    if let workoutName = checkpoint.structuredWorkoutName {
+                        LabeledContent("Structured workout", value: workoutName)
+                        if let stepSummary = checkpoint.structuredWorkoutStepSummary {
+                            LabeledContent("Last captured step", value: stepSummary)
+                        }
+                        Text("Structured workout progress cannot be restored across app termination.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
                     Text("Session: \(checkpoint.sessionID.uuidString)").font(.caption).textSelection(.enabled)
                     if checkpoint.routeTruncated { Text("Only the last 5,000 accepted route points are retained. Distance is the authoritative total at capture.") }
                     if checkpoint.splitsTruncated { Text("Only the first 1,000 completed kilometer splits are retained.") }

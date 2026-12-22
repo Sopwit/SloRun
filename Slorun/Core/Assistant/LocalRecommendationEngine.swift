@@ -4,6 +4,7 @@ import Observation
 nonisolated enum RecommendationCategory: String, CaseIterable, Codable, Hashable, Sendable {
     case todaysWorkout
     case upcomingWorkout
+    case structuredWorkout
     case continueGoal
     case repeatRecentRun
     case weeklyProgress
@@ -19,6 +20,7 @@ nonisolated enum RecommendationContext: String, CaseIterable, Hashable, Sendable
 
 nonisolated enum RecommendationAction: Equatable, Sendable {
     case preparePlannedWorkout(planID: UUID, workoutID: UUID, title: String, targetMinutes: Int)
+    case prepareStructuredWorkout(workoutID: UUID, title: String)
     case prepareGoal(RunGoal)
     case openRunDetail(runID: UUID)
     case openPlan(planID: UUID)
@@ -26,7 +28,7 @@ nonisolated enum RecommendationAction: Equatable, Sendable {
 
     var buttonTitle: String {
         switch self {
-        case .preparePlannedWorkout: String(localized: "Prepare Workout")
+        case .preparePlannedWorkout, .prepareStructuredWorkout: String(localized: "Prepare Workout")
         case .prepareGoal: String(localized: "Use This Goal")
         case .openRunDetail: String(localized: "Review Run")
         case .openPlan: String(localized: "View Plan")
@@ -81,6 +83,7 @@ enum LocalRecommendationEngine {
         validRunIDs: Set<UUID>,
         defaultGoal: RunGoal,
         format: DistanceFormat,
+        structuredWorkouts: [StructuredWorkout] = [],
         weatherNote: RecommendationWeatherNote? = nil,
         dismissedIDs: Set<String> = [],
         now: Date = .now,
@@ -97,7 +100,14 @@ enum LocalRecommendationEngine {
                 $0.status(configuration: plan.configuration, validRunIDs: validRunIDs, now: now) == .today
             }) {
                 hasWorkoutToday = true
-                var message = String(localized: "\(todayWorkout.kind.title) · \(todayWorkout.targetMinutes) min suggested duration.")
+                let linkedStructured = todayWorkout.structuredWorkoutID.flatMap { id in
+                    structuredWorkouts.first(where: { $0.id == id })
+                        ?? StructuredWorkoutTemplates.all.first(where: { $0.id == id })
+                }
+                let workoutTitle = linkedStructured?.name ?? todayWorkout.kind.title
+                var message = linkedStructured != nil
+                    ? String(localized: "\(workoutTitle) · \(linkedStructured!.summary.stepCount) structured segments.")
+                    : String(localized: "\(todayWorkout.kind.title) · \(todayWorkout.targetMinutes) min suggested duration.")
                 if let note = weatherNote?.conditionSummary, !note.isEmpty {
                     message += " " + String(localized: "Last checked weather: \(note).")
                 }
@@ -112,7 +122,7 @@ enum LocalRecommendationEngine {
                     action: .preparePlannedWorkout(
                         planID: plan.id,
                         workoutID: todayWorkout.id,
-                        title: todayWorkout.kind.title,
+                        title: workoutTitle,
                         targetMinutes: todayWorkout.targetMinutes
                     ),
                     dismissible: true
@@ -141,6 +151,23 @@ enum LocalRecommendationEngine {
                     ))
                 }
             }
+        }
+
+        // 1b. Previously created custom structured workout (Priority 75) when no workout is scheduled today.
+        if !hasWorkoutToday,
+           let customWorkout = structuredWorkouts.first(where: { !$0.isTemplate && $0.isValid }) {
+            let summary = customWorkout.summary
+            results.append(RunRecommendation(
+                id: "structured-workout-\(customWorkout.id.uuidString)",
+                category: .structuredWorkout,
+                title: String(localized: "Saved Custom Workout"),
+                message: String(localized: "\(customWorkout.name) · \(summary.stepCount) \(summary.stepCount == 1 ? "segment" : "segments")."),
+                reason: String(localized: "Created in your local workout library."),
+                contexts: [.home, .preparation, .plan],
+                priority: 75,
+                action: .prepareStructuredWorkout(workoutID: customWorkout.id, title: customWorkout.name),
+                dismissible: true
+            ))
         }
 
         // 2. Continue an existing running goal from user preferences (Priority 70).
@@ -218,11 +245,15 @@ enum LocalRecommendationEngine {
 
         // 5. Review latest saved run (Priority 40) — only when real history exists.
         if let latest = realRuns.first {
+            let reviewTitle = latest.snapshot.structuredWorkoutName != nil
+                ? String(localized: "Review Latest Workout")
+                : String(localized: "Review Latest Run")
+            let workoutPrefix = latest.snapshot.structuredWorkoutName.map { "\($0) · " } ?? ""
             results.append(RunRecommendation(
                 id: "review-latest-\(latest.id.uuidString)",
                 category: .reviewLatestRun,
-                title: String(localized: "Review Latest Run"),
-                message: String(localized: "\(format.distance(meters: latest.snapshot.distanceKilometers * 1000)) · \(latest.snapshot.elapsedTime) on \(latest.snapshot.date.formatted(date: .abbreviated, time: .omitted))."),
+                title: reviewTitle,
+                message: String(localized: "\(workoutPrefix)\(format.distance(meters: latest.snapshot.distanceKilometers * 1000)) · \(latest.snapshot.elapsedTime) on \(latest.snapshot.date.formatted(date: .abbreviated, time: .omitted))."),
                 reason: String(localized: "Your most recently saved run in local history."),
                 contexts: [.home],
                 priority: 40,
@@ -247,6 +278,7 @@ enum LocalRecommendationEngine {
         validRunIDs: Set<UUID>,
         defaultGoal: RunGoal,
         format: DistanceFormat,
+        structuredWorkouts: [StructuredWorkout] = [],
         weatherNote: RecommendationWeatherNote? = nil,
         dismissedIDs: Set<String> = [],
         now: Date = .now,
@@ -258,6 +290,7 @@ enum LocalRecommendationEngine {
             validRunIDs: validRunIDs,
             defaultGoal: defaultGoal,
             format: format,
+            structuredWorkouts: structuredWorkouts,
             weatherNote: weatherNote,
             dismissedIDs: dismissedIDs,
             now: now,

@@ -48,7 +48,7 @@ import SwiftData
                 }) else { invalid += 1; return nil }
                 return TrainingPlan(id: row.id, configuration: config, lifecycle: lifecycle, createdAt: row.createdAt,
                     workouts: items.map { TrainingWorkout(id: $0.id, planID: $0.planID, dayOffset: $0.dayOffset,
-                        kind: TrainingWorkoutKind(rawValue: $0.kindRaw)!, targetMinutes: $0.targetMinutes, runID: $0.runID, skipped: $0.skipped) })
+                        kind: TrainingWorkoutKind(rawValue: $0.kindRaw)!, targetMinutes: $0.targetMinutes, runID: $0.runID, skipped: $0.skipped, structuredWorkoutID: $0.structuredWorkoutID) })
             }.sorted { $0.createdAt == $1.createdAt ? $0.id.uuidString < $1.id.uuidString : $0.createdAt > $1.createdAt }
             invalidPlanCount = invalid
             // Corruption never authorizes a replacement active plan over an unreadable one.
@@ -132,6 +132,12 @@ import SwiftData
         guard error == nil, let row = try workoutRow(id), row.kindRaw != "rest", row.runID == nil,
               plans.contains(where: { $0.id == row.planID }) else { throw Failure.missing }
         row.skipped = skipped
+        try commit()
+    }
+    func setStructuredWorkout(_ structuredWorkoutID: UUID?, for workoutID: UUID) throws {
+        guard error == nil, let row = try workoutRow(workoutID), row.kindRaw != "rest",
+              plans.contains(where: { $0.id == row.planID }) else { throw Failure.missing }
+        row.structuredWorkoutID = structuredWorkoutID
         try commit()
     }
     private func commit() throws {

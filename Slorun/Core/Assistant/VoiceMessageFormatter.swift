@@ -97,7 +97,65 @@ nonisolated enum VoiceMessageFormatter {
                 parts.append(pace)
             }
             return parts.joined(separator: ". ") + "."
+
+        case .structuredWorkoutStarted(let workoutName, let firstStep):
+            var parts = [String(localized: "Starting \(workoutName)")]
+            parts.append(spokenStepInstruction(firstStep, format: format))
+            return parts.joined(separator: ". ") + "."
+
+        case .workoutSegmentStarted(let step):
+            return spokenStepInstruction(step, format: format) + "."
+
+        case .workoutSegmentApproaching(let step, let remainingSeconds, let remainingMeters):
+            if let remainingSeconds, remainingSeconds.isFinite, remainingSeconds > 0 {
+                return String(localized: "\(spokenDuration(seconds: remainingSeconds, locale: format.locale)) remaining in \(step.displayTitle).")
+            }
+            if let remainingMeters, remainingMeters.isFinite, remainingMeters > 0 {
+                return String(localized: "\(spokenDistance(meters: remainingMeters, format: format)) remaining in \(step.displayTitle).")
+            }
+            return nil
+
+        case .workoutSegmentCompleted(let role, let nextStep):
+            if let nextStep {
+                return String(localized: "\(role.title) complete. Next: \(spokenStepInstruction(nextStep, format: format)).")
+            }
+            return String(localized: "\(role.title) complete.")
+
+        case .workoutRepetitionChanged(let step):
+            guard let repIndex = step.repetitionIndex, let repCount = step.repetitionCount else { return nil }
+            return String(localized: "Repetition \(repIndex) of \(repCount).")
+
+        case .workoutPaceStatus(let status, _):
+            switch status {
+            case .inRange:
+                return String(localized: "Within target pace range.")
+            case .fasterThanTarget:
+                return String(localized: "Faster than target pace range.")
+            case .slowerThanTarget:
+                return String(localized: "Slower than target pace range.")
+            case .insufficientData:
+                return nil
+            }
+
+        case .structuredWorkoutCompleted(let workoutName, let completedSegments, _):
+            return String(localized: "\(workoutName) complete. \(completedSegments) segments completed. Recording continues until you finish.")
         }
+    }
+
+    private static func spokenStepInstruction(_ step: ExpandedWorkoutStep, format: DistanceFormat) -> String {
+        var description = step.displayTitle
+        if let repIndex = step.repetitionIndex, let repCount = step.repetitionCount, repCount > 1 {
+            description += ", " + String(localized: "repetition \(repIndex) of \(repCount)")
+        }
+        switch step.target {
+        case .duration(let seconds):
+            description += ", " + spokenDuration(seconds: seconds, locale: format.locale)
+        case .distance(let meters):
+            description += ", " + spokenDistance(meters: meters, format: format)
+        case .manual:
+            description += ", " + String(localized: "manual step")
+        }
+        return description
     }
 
     static func previewMessage(preferences: AssistantPreferences, format: DistanceFormat) -> String {

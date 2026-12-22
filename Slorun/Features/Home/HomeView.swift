@@ -32,6 +32,7 @@ struct HomeView: View {
             validRunIDs: store.training.validRunIDs,
             defaultGoal: preferences.defaultGoal,
             format: format,
+            structuredWorkouts: store.workoutLibrary.workouts,
             weatherNote: weatherNote,
             dismissedIDs: dismissals?.dismissedIDs ?? []
         ).first
@@ -94,7 +95,12 @@ struct HomeView: View {
         switch action {
         case .preparePlannedWorkout(_, let workoutID, _, _):
             if let workout = store.training.active?.workouts.first(where: { $0.id == workoutID }) {
-                trainingIntent?.prepare(workout)
+                let linked = workout.structuredWorkoutID.flatMap { store.workoutLibrary.workout(id: $0) }
+                trainingIntent?.prepare(workout, structuredWorkout: linked)
+            }
+        case .prepareStructuredWorkout(let structuredID, _):
+            if let structured = store.workoutLibrary.workout(id: structuredID) {
+                trainingIntent?.prepareStructuredWorkout(structured)
             }
         case .prepareGoal(let goal):
             trainingIntent?.prepareGoal(goal)

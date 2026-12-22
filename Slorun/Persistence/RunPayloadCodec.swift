@@ -90,6 +90,40 @@ nonisolated enum RunPayloadCodec {
               payload.values.map(\.number) == payload.values.map(\.number).sorted(),
               Set(payload.values.map(\.number)).count == payload.values.count else { throw InvalidData.invalidValues }
     }
+    struct StructuredWorkoutEnvelope: Codable {
+        let version: Int
+        let workout: StructuredWorkout
+    }
+
+    struct WorkoutResultEnvelope: Codable {
+        let version: Int
+        let result: StructuredWorkoutResult
+    }
+
+    static func encodeStructuredWorkout(_ workout: StructuredWorkout) throws -> Data {
+        guard workout.isValid else { throw InvalidData.invalidValues }
+        return try encode(StructuredWorkoutEnvelope(version: 1, workout: workout))
+    }
+
+    static func decodeStructuredWorkout(_ data: Data) throws -> StructuredWorkout {
+        let envelope = try PropertyListDecoder().decode(StructuredWorkoutEnvelope.self, from: data)
+        guard envelope.version == 1 else { throw InvalidData.unsupportedVersion }
+        guard envelope.workout.isValid else { throw InvalidData.invalidValues }
+        return envelope.workout
+    }
+
+    static func encodeWorkoutResult(_ result: StructuredWorkoutResult) throws -> Data {
+        guard result.isValid else { throw InvalidData.invalidValues }
+        return try encode(WorkoutResultEnvelope(version: 1, result: result))
+    }
+
+    static func decodeWorkoutResult(_ data: Data) throws -> StructuredWorkoutResult {
+        let envelope = try PropertyListDecoder().decode(WorkoutResultEnvelope.self, from: data)
+        guard envelope.version == 1 else { throw InvalidData.unsupportedVersion }
+        guard envelope.result.isValid else { throw InvalidData.invalidValues }
+        return envelope.result
+    }
+
     private static func encode<T: Encodable>(_ value: T) throws -> Data {
         let encoder = PropertyListEncoder()
         encoder.outputFormat = .binary

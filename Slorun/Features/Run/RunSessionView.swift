@@ -14,6 +14,7 @@ struct RunSessionView: View {
     private let watchMirror = WatchMirrorReceiver.shared
     private enum Display: String, CaseIterable { case metrics = "Metrics", map = "Map" }
     @State private var display: Display = .metrics
+    @State private var confirmsSkipSegment = false
     @ScaledMetric(relativeTo: .largeTitle) private var countdownSize = 112
 
     private var shouldRefreshPeriodically: Bool {
@@ -50,6 +51,16 @@ struct RunSessionView: View {
             Button("Continue Run", role: .cancel) { model.continueRun() }
         } message: {
             Text("Finishing stops recording and saves this completed run on your iPhone.")
+        }
+        .confirmationDialog(
+            "Skip the current workout segment?",
+            isPresented: $confirmsSkipSegment,
+            titleVisibility: .visible
+        ) {
+            Button("Skip Segment", role: .destructive) { model.skipCurrentWorkoutSegment() }
+            Button("Keep Running Segment", role: .cancel) {}
+        } message: {
+            Text("Skipped segments are recorded as skipped, not completed.")
         }
         .task(id: scenePhase == .active && model.state == .countdown) {
             guard scenePhase == .active, model.state == .countdown else { return }
@@ -253,6 +264,9 @@ struct RunSessionView: View {
                     distanceMetric(meters: live.distanceMeters)
                 }
                 RunMetricView(title: "Average pace", value: format.pace(secondsPerKilometer: live.averagePaceSecondsPerKilometer), unit: paceUnit)
+                if let workoutProgress = model.workoutProgress {
+                    structuredWorkoutCard(workoutProgress)
+                }
                 if model.options.goal != .open {
                     goalStatus
                 }
@@ -283,6 +297,97 @@ struct RunSessionView: View {
     private var goalStatus: some View {
         RunGoalStatusView(goal: model.options.goal, progress: model.goalProgress, live: true,
                           estimate: model.goalEstimate)
+    }
+
+    @ViewBuilder
+    private func structuredWorkoutCard(_ progress: StructuredWorkoutLiveProgress) -> some View {
+        SlorunCard {
+            if progress.isWorkoutCompleted {
+                Label("Workout segments completed", systemImage: "checkmark.seal.fill")
+                    .font(.headline)
+                    .foregroundStyle(SlorunTheme.success)
+                Text("\(progress.completedCount) of \(progress.totalSteps) segments completed. GPS recording continues until you pause and finish.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            } else if let step = progress.currentStep {
+                HStack(alignment: .firstTextBaseline) {
+                    Label(step.displayTitle, systemImage: step.role.systemImage)
+                        .font(.headline)
+                    Spacer()
+                    Text("Step \(step.stepIndex + 1)/\(progress.totalSteps)")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                }
+                if let rep = step.repetitionSummary {
+                    Label(rep, systemImage: "repeat")
+                        .font(.subheadline.weight(.medium))
+                }
+                if let remSec = progress.remainingSeconds {
+                    Text("\(DistanceFormat.clock(remSec.rounded(.up))) remaining")
+                        .font(.title3.weight(.semibold))
+                        .monospacedDigit()
+                } else if let remMeters = progress.remainingMeters {
+                    Text("\(format.distance(meters: remMeters)) remaining")
+                        .font(.title3.weight(.semibold))
+                        .monospacedDigit()
+                } else {
+                    Text("Manual segment · \(DistanceFormat.clock(progress.segmentActiveSeconds)) elapsed")
+                        .font(.subheadline)
+                        .monospacedDigit()
+                }
+                if let fraction = progress.segmentFraction {
+                    SwiftUI.ProgressView(value: fraction)
+                        .accessibilityLabel("Segment progress")
+                        .accessibilityValue("\(Int((fraction * 100).rounded())) percent")
+                }
+                if let targetPace = step.targetPace {
+                    HStack(spacing: SlorunSpacing.small) {
+                        Image(systemName: progress.paceStatus.systemImage)
+                            .foregroundStyle(paceStatusColor(progress.paceStatus))
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(progress.paceStatus.title)
+                                .font(.subheadline.weight(.medium))
+                            Text("Target: \(targetPace.formatted(using: format))")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .monospacedDigit()
+                        }
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+                if let next = progress.nextStep {
+                    Text("Next: \(next.displayTitle) (\(format.workoutTargetDescription(next.target)))")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                HStack(spacing: SlorunSpacing.medium) {
+                    if step.target == .manual {
+                        Button {
+                            model.completeCurrentWorkoutSegment()
+                        } label: {
+                            Label("Complete Step", systemImage: "checkmark")
+                        }
+                        .buttonStyle(SlorunSecondaryButtonStyle(fullWidth: true))
+                    }
+                    Button {
+                        confirmsSkipSegment = true
+                    } label: {
+                        Label("Skip", systemImage: "forward.end")
+                    }
+                    .buttonStyle(SlorunSecondaryButtonStyle())
+                }
+            }
+        }
+    }
+
+    private func paceStatusColor(_ status: TargetPaceStatus) -> Color {
+        switch status {
+        case .inRange: SlorunTheme.success
+        case .fasterThanTarget, .slowerThanTarget: SlorunTheme.warning
+        case .insufficientData: .secondary
+        }
     }
 
     private func timeMetric(_ title: LocalizedStringKey, seconds: TimeInterval) -> some View {

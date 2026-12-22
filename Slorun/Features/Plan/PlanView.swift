@@ -19,6 +19,7 @@ struct PlanView: View {
             validRunIDs: training.validRunIDs,
             defaultGoal: preferences.defaultGoal,
             format: format,
+            structuredWorkouts: store.workoutLibrary.workouts,
             dismissedIDs: dismissals?.dismissedIDs ?? [],
             now: now
         ).first
@@ -42,7 +43,12 @@ struct PlanView: View {
                             HStack(spacing: SlorunSpacing.medium) {
                                 if case .preparePlannedWorkout(_, let workoutID, _, _) = recommendation.action,
                                    let workout = plan.workouts.first(where: { $0.id == workoutID }) {
-                                    Button("Prepare Workout") { trainingIntent?.prepare(workout) }
+                                    let linked = workout.structuredWorkoutID.flatMap { store.workoutLibrary.workout(id: $0) }
+                                    Button("Prepare Workout") { trainingIntent?.prepare(workout, structuredWorkout: linked) }
+                                        .buttonStyle(SlorunSecondaryButtonStyle())
+                                } else if case .prepareStructuredWorkout(let structuredID, _) = recommendation.action,
+                                          let structured = store.workoutLibrary.workout(id: structuredID) {
+                                    Button("Prepare Workout") { trainingIntent?.prepareStructuredWorkout(structured) }
                                         .buttonStyle(SlorunSecondaryButtonStyle())
                                 }
                                 Button("Dismiss") { dismissals?.dismiss(recommendation.id) }
@@ -56,6 +62,21 @@ struct PlanView: View {
             } else {
                 Section {
                     ContentUnavailableView("No active plan", systemImage: "calendar", description: Text("Create a suggested schedule or resume a paused plan. Free Run is always available."))
+                }
+            }
+            Section("Structured workouts") {
+                NavigationLink {
+                    WorkoutLibraryView()
+                } label: {
+                    VStack(alignment: .leading, spacing: SlorunSpacing.extraSmall) {
+                        Label("Workout Library", systemImage: "list.bullet.rectangle")
+                            .font(.headline)
+                        Text(store.workoutLibrary.workouts.isEmpty
+                             ? "Create custom workouts or browse example templates."
+                             : "\(store.workoutLibrary.workouts.count) custom \(store.workoutLibrary.workouts.count == 1 ? "workout" : "workouts") · \(store.workoutLibrary.templates.count) templates")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
                 }
             }
             Section { Button { creating = true } label: { Label("Create Plan", systemImage: "plus.circle") }.frame(minHeight: 44) }

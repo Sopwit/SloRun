@@ -58,6 +58,13 @@ nonisolated struct RunFeedbackEvent: Equatable, Sendable {
         case gpsDegraded
         case gpsRestored
         case sessionCompleted
+        case structuredWorkoutStarted(workoutName: String, firstStep: ExpandedWorkoutStep)
+        case workoutSegmentStarted(step: ExpandedWorkoutStep)
+        case workoutSegmentApproaching(step: ExpandedWorkoutStep, remainingSeconds: TimeInterval?, remainingMeters: Double?)
+        case workoutSegmentCompleted(role: WorkoutSegmentRole, nextStep: ExpandedWorkoutStep?)
+        case workoutRepetitionChanged(step: ExpandedWorkoutStep)
+        case workoutPaceStatus(status: TargetPaceStatus, targetPace: TargetPaceRange)
+        case structuredWorkoutCompleted(workoutName: String, completedSegments: Int, skippedSegments: Int)
     }
 
     let sessionID: UUID
@@ -69,11 +76,13 @@ nonisolated struct RunFeedbackEvent: Equatable, Sendable {
         switch kind {
         case .sessionCompleted:
             .critical
-        case .sessionStarted, .goalAchieved, .pausedManually, .pausedAutomatically, .resumedManually, .resumedAutomatically:
+        case .sessionStarted, .goalAchieved, .pausedManually, .pausedAutomatically, .resumedManually, .resumedAutomatically,
+             .structuredWorkoutStarted, .workoutSegmentStarted, .workoutSegmentCompleted, .structuredWorkoutCompleted:
             .high
-        case .distanceMilestone, .timeMilestone, .goalProgressMilestone, .countdownCompleted:
+        case .distanceMilestone, .timeMilestone, .goalProgressMilestone, .countdownCompleted,
+             .workoutSegmentApproaching, .workoutRepetitionChanged:
             .normal
-        case .gpsDegraded, .gpsRestored:
+        case .gpsDegraded, .gpsRestored, .workoutPaceStatus:
             .low
         }
     }
@@ -94,6 +103,16 @@ nonisolated struct RunFeedbackEvent: Equatable, Sendable {
         case .gpsDegraded: return "\(prefix):gps-degraded-\(Int(occurredAt / 10))"
         case .gpsRestored: return "\(prefix):gps-restored-\(Int(occurredAt / 10))"
         case .sessionCompleted: return "\(prefix):session-completed"
+        case .structuredWorkoutStarted: return "\(prefix):workout-started"
+        case .workoutSegmentStarted(let step): return "\(prefix):workout-segment-started-\(step.stepIndex)"
+        case .workoutSegmentApproaching(let step, _, _): return "\(prefix):workout-segment-approaching-\(step.stepIndex)"
+        case .workoutSegmentCompleted(_, let nextStep):
+            return "\(prefix):workout-segment-completed-next-\(nextStep?.stepIndex ?? -1)"
+        case .workoutRepetitionChanged(let step):
+            return "\(prefix):workout-rep-\(step.stepIndex)-\(step.repetitionIndex ?? 0)"
+        case .workoutPaceStatus(let status, _):
+            return "\(prefix):workout-pace-\(status.rawValue)-\(Int(occurredAt / 15))"
+        case .structuredWorkoutCompleted: return "\(prefix):workout-completed"
         }
     }
 }

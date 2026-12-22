@@ -27,6 +27,7 @@ struct RunDetailView: View {
                     SlorunSection("Run Goal") {
                         RunGoalStatusView(goal: snapshot.goal, progress: snapshot.goalProgress, issue: snapshot.goalIssue)
                     }
+                    StructuredWorkoutResultView(result: snapshot.structuredWorkoutResult, issue: snapshot.workoutResultIssue)
                 }
                 SlorunSection("Route") {
                     if snapshot.isSample {

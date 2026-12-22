@@ -15,13 +15,26 @@ nonisolated struct RunCheckpoint: Codable, Sendable {
     let splitData: Data
     let routeTruncated: Bool
     let splitsTruncated: Bool
+    /// Optional backward-compatible structured workout review metadata.
+    /// Older V1 checkpoints omit these keys and decode cleanly as nil.
+    let structuredWorkoutName: String?
+    let structuredWorkoutStepSummary: String?
     static let maximumPoints = 5_000
     static let maximumSplits = 1_000
     static let maximumBytes = 2 * 1024 * 1024
 
-    init(sessionID: UUID, phase: Phase, run: RecordedRun, goal: RunGoal) throws {
+    init(
+        sessionID: UUID,
+        phase: Phase,
+        run: RecordedRun,
+        goal: RunGoal,
+        structuredWorkoutName: String? = nil,
+        structuredWorkoutStepSummary: String? = nil
+    ) throws {
         self.sessionID = sessionID; self.phase = phase; startedAt = run.startedAt; capturedAt = run.endedAt
         activeSeconds = run.metrics.activeSeconds; distanceMeters = run.metrics.distanceMeters; self.goal = goal
+        self.structuredWorkoutName = structuredWorkoutName
+        self.structuredWorkoutStepSummary = structuredWorkoutStepSummary
         routeTruncated = run.route.count > Self.maximumPoints; splitsTruncated = run.splits.count > Self.maximumSplits
         routeData = try RunPayloadCodec.encodeRoute(Array(run.route.suffix(Self.maximumPoints)))
         splitData = try RunPayloadCodec.encodeSplits(Array(run.splits.prefix(Self.maximumSplits)))

@@ -65,7 +65,7 @@ nonisolated struct PlannedRunContext: Equatable, Sendable {
 }
 
 nonisolated enum RunMode: Equatable, Sendable {
-    case free, distance, duration, planned
+    case free, distance, duration, planned, structured
 
     var title: String {
         switch self {
@@ -73,6 +73,7 @@ nonisolated enum RunMode: Equatable, Sendable {
         case .distance: String(localized: "Distance Goal")
         case .duration: String(localized: "Duration Goal")
         case .planned: String(localized: "Planned Workout")
+        case .structured: String(localized: "Structured Workout")
         }
     }
 }
@@ -82,10 +83,12 @@ nonisolated struct RunOptions: Equatable, Sendable {
     var autoPause = false
     var kilometerAlerts = true
     var plannedWorkout: PlannedRunContext?
+    var structuredWorkout: StructuredWorkout?
     var assistant: AssistantPreferences = AssistantPreferences()
 
     var mode: RunMode {
         if plannedWorkout != nil { return .planned }
+        if structuredWorkout != nil { return .structured }
         switch goal {
         case .open: return .free
         case .distance: return .distance
@@ -94,7 +97,10 @@ nonisolated struct RunOptions: Equatable, Sendable {
     }
 
     var isValid: Bool {
-        goal.isValid && (plannedWorkout == nil || goal.kind == "duration")
+        let validGoal = goal.isValid
+        let validPlanned = plannedWorkout == nil || goal.kind == "duration" || structuredWorkout != nil
+        let validStructured = structuredWorkout?.isValid ?? true
+        return validGoal && validPlanned && validStructured
     }
 }
 

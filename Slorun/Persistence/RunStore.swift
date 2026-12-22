@@ -25,6 +25,7 @@ final class RunStore: RunSaving {
         }
     }
     let training: TrainingStore
+    let workoutLibrary: WorkoutLibraryStore
     let health: HealthExportController
     private(set) var history: [RunHistoryEntry] = []
     private(set) var historyError: String?
@@ -38,12 +39,16 @@ final class RunStore: RunSaving {
         let sharedContext = ModelContext(container)
         context = sharedContext
         sharedContext.autosaveEnabled = false
-        training = TrainingStore(context: sharedContext)
+        let trainingStore = TrainingStore(context: sharedContext)
+        training = trainingStore
+        workoutLibrary = WorkoutLibraryStore(context: sharedContext, onChange: {
+            trainingStore.refresh(validRunIDs: trainingStore.validRunIDs)
+        })
         refresh()
     }
 
     static func makeContainer(inMemory: Bool = false, url: URL? = nil) throws -> ModelContainer {
-        let schema = Schema(versionedSchema: RunSchemaV4.self)
+        let schema = Schema(versionedSchema: RunSchemaV5.self)
         let configuration: ModelConfiguration
         if let url {
             configuration = ModelConfiguration("SlorunRuns", schema: schema, url: url, cloudKitDatabase: .none)
@@ -66,6 +71,7 @@ final class RunStore: RunSaving {
                 var snapshot = RunSessionSnapshot(recorded: run)
                 snapshot.storedID = row.id
                 snapshot.healthState = HealthExportState(rawValue: row.healthStateRaw) ?? .failed
+                snapshot.structuredWorkoutName = row.structuredWorkoutName
                 applyGoal(row, to: &snapshot)
                 let fastest = row.fastestKilometerSeconds
                 entries.append(RunHistoryEntry(id: row.id, snapshot: snapshot,
@@ -75,21 +81,27 @@ final class RunStore: RunSaving {
                 $0.snapshot.date == $1.snapshot.date ? $0.id.uuidString < $1.id.uuidString : $0.snapshot.date > $1.snapshot.date
             }; invalidSummaryCount = invalid; historyError = nil
             training.refresh(validRunIDs: Set(entries.map(\.id)))
+            workoutLibrary.refresh()
         } catch { historyError = "Run history could not be loaded. Retry without deleting your data."
             training.refresh(validRunIDs: [])
+            workoutLibrary.refresh()
         }
     }
 
     func save(_ snapshot: RunSessionSnapshot, id: UUID) throws -> UUID {
         guard !snapshot.isSample, let run = snapshot.recordedRun else { throw StoreError.sampleRun }
-        guard validSummary(run), snapshot.goal?.isValid ?? true else { throw StoreError.invalidSummary }
+        guard validSummary(run), snapshot.goal?.isValid ?? true,
+              snapshot.structuredWorkoutResult?.isValid ?? true else { throw StoreError.invalidSummary }
         // A retry uses the same UUID. An already committed save cannot create a duplicate.
         if try row(id) != nil { refresh(); return id }
+        let workoutResultData = try snapshot.structuredWorkoutResult.map { try RunPayloadCodec.encodeWorkoutResult($0) }
         let content = StoredRunContent(routeData: try RunPayloadCodec.encodeRoute(run.route),
-                                       splitData: try RunPayloadCodec.encodeSplits(run.splits))
+                                       splitData: try RunPayloadCodec.encodeSplits(run.splits),
+                                       workoutResultData: workoutResultData)
         let stored = StoredRun(id: id, run: run, content: content)
         stored.goalKindRaw = snapshot.goal?.kind
         stored.goalTarget = snapshot.goal?.target
+        stored.structuredWorkoutName = snapshot.structuredWorkoutResult?.snapshot.name ?? snapshot.structuredWorkoutName
         context.insert(stored)
         do { try context.save() }
         catch { context.rollback(); throw error }
@@ -102,13 +114,19 @@ final class RunStore: RunSaving {
         guard let base = summary(row) else { throw StoreError.invalidSummary }
         var route: [RunTrackPoint] = []
         var splits: [RunSplit] = []
+        var workoutResult: StructuredWorkoutResult?
         var routeIssue: String?
         var splitIssue: String?
+        var workoutResultIssue: String?
         if let content = row.content {
             do { route = try RunPayloadCodec.decodeRoute(content.routeData) }
             catch { routeIssue = "Recorded route unavailable: its stored data could not be read." }
             do { splits = try RunPayloadCodec.decodeSplits(content.splitData) }
             catch { splitIssue = "Recorded splits unavailable: their stored data could not be read." }
+            if let data = content.workoutResultData {
+                do { workoutResult = try RunPayloadCodec.decodeWorkoutResult(data) }
+                catch { workoutResultIssue = "Structured workout details unavailable: stored data could not be read." }
+            }
         } else {
             routeIssue = "Recorded route unavailable: stored detail data is missing."
             splitIssue = "Recorded splits unavailable: stored detail data is missing."
@@ -117,6 +135,9 @@ final class RunStore: RunSaving {
                                                                 metrics: base.metrics, route: route, splits: splits))
         snapshot.storedID = id
         snapshot.healthState = HealthExportState(rawValue: row.healthStateRaw) ?? .failed
+        snapshot.structuredWorkoutName = workoutResult?.snapshot.name ?? row.structuredWorkoutName
+        snapshot.structuredWorkoutResult = workoutResult
+        snapshot.workoutResultIssue = workoutResultIssue
         applyGoal(row, to: &snapshot)
         snapshot.routeIssue = routeIssue; snapshot.splitIssue = splitIssue
         return snapshot

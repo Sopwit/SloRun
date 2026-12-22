@@ -27,6 +27,9 @@ struct RunSessionSnapshot {
     let splits: [Split]
     var goal: RunGoal? = nil
     var plannedWorkout: PlannedRunContext?
+    var structuredWorkoutName: String? = nil
+    var structuredWorkoutResult: StructuredWorkoutResult? = nil
+    var workoutResultIssue: String? = nil
     var timing: RunTiming?
 
     var splitInsights: RunSplitInsights? {

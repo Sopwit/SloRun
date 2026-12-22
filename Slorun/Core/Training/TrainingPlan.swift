@@ -99,6 +99,27 @@ nonisolated struct TrainingWorkout: Identifiable, Sendable {
     let targetMinutes: Int
     let runID: UUID?
     let skipped: Bool
+    let structuredWorkoutID: UUID?
+
+    init(
+        id: UUID,
+        planID: UUID,
+        dayOffset: Int,
+        kind: TrainingWorkoutKind,
+        targetMinutes: Int,
+        runID: UUID?,
+        skipped: Bool,
+        structuredWorkoutID: UUID? = nil
+    ) {
+        self.id = id
+        self.planID = planID
+        self.dayOffset = dayOffset
+        self.kind = kind
+        self.targetMinutes = targetMinutes
+        self.runID = runID
+        self.skipped = skipped
+        self.structuredWorkoutID = structuredWorkoutID
+    }
     func status(configuration: TrainingConfiguration, validRunIDs: Set<UUID>, now: Date) -> TrainingWorkoutStatus {
         if kind == .rest { return .rest }
         if let runID, validRunIDs.contains(runID) { return .completed }

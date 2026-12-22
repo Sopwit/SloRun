@@ -5,22 +5,34 @@ import Observation
     var workoutID: UUID?
     var title: String?
     var goal: RunGoal?
+    var structuredWorkout: StructuredWorkout?
     var requestID: UUID?
     var plannedWorkout: PlannedRunContext? {
         guard let workoutID, let title else { return nil }
         return PlannedRunContext(workoutID: workoutID, title: title)
     }
 
-    func prepare(_ workout: TrainingWorkout) {
-        workoutID = workout.id; title = workout.kind.title
-        goal = .duration(seconds: Double(workout.targetMinutes * 60)); requestID = UUID()
+    func prepare(_ workout: TrainingWorkout, structuredWorkout: StructuredWorkout? = nil) {
+        workoutID = workout.id
+        title = structuredWorkout?.name ?? workout.kind.title
+        self.structuredWorkout = structuredWorkout
+        goal = .duration(seconds: Double(workout.targetMinutes * 60))
+        requestID = UUID()
+    }
+    func prepareStructuredWorkout(_ workout: StructuredWorkout) {
+        guard workout.isValid else { return }
+        workoutID = nil
+        title = nil
+        structuredWorkout = workout
+        goal = .open
+        requestID = UUID()
     }
     func prepareGoal(_ suggestedGoal: RunGoal) {
         guard suggestedGoal.isValid else { return }
-        workoutID = nil; title = nil
+        workoutID = nil; title = nil; structuredWorkout = nil
         goal = suggestedGoal; requestID = UUID()
     }
-    func clear() { workoutID = nil; title = nil; goal = nil }
+    func clear() { workoutID = nil; title = nil; goal = nil; structuredWorkout = nil }
 }
 
 // Presentation uses the plan's zone too; a midnight Date formatted in the device zone

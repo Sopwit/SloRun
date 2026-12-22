@@ -694,3 +694,25 @@ request admission, cooldown, and freshness. Home reads the last checked area.
 The existing app root shares location authorization and supplies these dependencies.
 See [SLR-B-001 validation](SLR_B001_VALIDATION.md) for activation, privacy, metric
 definitions, and deferred checks.
+
+
+## SLR-C-001 — Structured Training & Workout Engine
+
+`Core/Training/StructuredWorkout.swift`, `TargetPaceEvaluator.swift`, and
+`StructuredWorkoutEngine.swift` add composable, validated structured workouts
+(easy, long, tempo, intervals, recovery, custom; duration, distance, and manual
+targets; non-nested repetition groups bounded at 100 expanded steps; optional
+target pace ranges). `RunTracker` remains the sole authoritative source for GPS,
+distance, active time, pace, and splits; `StructuredWorkoutEngine` derives segment
+progress from authoritative tracker baselines and never terminates recording upon
+final segment completion.
+
+`RunSchemaV5` introduces a purely additive lightweight migration from frozen V4:
+`StoredStructuredWorkout`, optional `StoredRun.structuredWorkoutName`, optional
+`StoredRunContent.workoutResultData` (immutable `StructuredWorkoutResult` snapshot),
+and optional `StoredWorkout.structuredWorkoutID`. `WorkoutLibraryStore` shares
+`RunStore`'s `ModelContext` and manages user-created workouts alongside clearly
+labeled editable templates without creating a new main tab. `RunCheckpoint` adds
+optional backward-compatible structured workout review fields while keeping
+cross-process resumption explicitly unsupported. Full validation and deferred
+runtime backlog: `docs/SLR_C001_VALIDATION.md`.

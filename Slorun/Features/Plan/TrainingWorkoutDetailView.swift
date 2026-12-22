@@ -3,6 +3,7 @@ import SwiftUI
 struct TrainingWorkoutDetailView: View {
     @Environment(RunStore.self) private var store
     @Environment(TrainingRunIntent.self) private var intent: TrainingRunIntent?
+    @Environment(\.distanceFormat) private var format
     let planID: UUID
     @State private var workoutID: UUID
     init(planID: UUID, workoutID: UUID) {
@@ -12,6 +13,10 @@ struct TrainingWorkoutDetailView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var error: String?
     @State private var remove = false
+    @State private var pickingStructuredWorkout = false
+    @State private var pendingStructuredSelection: StructuredWorkout?
+    @State private var confirmsStructuredChange = false
+    @State private var confirmsClearStructured = false
     var body: some View {
         List {
             if let plan = store.training.plans.first(where: { $0.id == planID }),
@@ -31,13 +36,40 @@ struct TrainingWorkoutDetailView: View {
                                 Button("Clear Missing Association") { action { try store.training.removeAssociation(workoutID) } }
                             }
                             if plan.lifecycle == .active, !plan.isEnded(now: now), !workout.skipped, intent != nil {
-                                Button("Prepare Planned Run") { intent?.prepare(workout) }
-                                Text("Opens Run preparation with a duration goal. Start and GPS checks are still required. Completion requires confirming a saved-run association.").font(.caption)
+                                let linkedStructured = workout.structuredWorkoutID.flatMap { store.workoutLibrary.workout(id: $0) }
+                                Button("Prepare Planned Run") { intent?.prepare(workout, structuredWorkout: linkedStructured) }
+                                Text(linkedStructured != nil
+                                     ? "Opens Run preparation with \(linkedStructured!.name). Start and GPS checks are still required. Completion requires confirming a saved-run association."
+                                     : "Opens Run preparation with a duration goal. Start and GPS checks are still required. Completion requires confirming a saved-run association.")
+                                    .font(.caption)
                             }
                             NavigationLink("Associate Existing Run") { WorkoutRunPicker(workoutID: workoutID) }
                             if workout.runID == nil {
                                 Button(workout.skipped ? "Undo Skip" : "Skip Workout") { action { try store.training.setSkipped(workoutID, !workout.skipped) } }
                             }
+                        }
+                    }
+
+                    Section("Structured workout") {
+                        if let linkedID = workout.structuredWorkoutID,
+                           let linked = store.workoutLibrary.workout(id: linkedID) {
+                            NavigationLink {
+                                StructuredWorkoutDetailView(workout: linked)
+                            } label: {
+                                WorkoutLibraryRow(workout: linked, format: format)
+                            }
+                            Button("Change Structured Workout") { pickingStructuredWorkout = true }
+                            Button("Remove Structured Workout", role: .destructive) { confirmsClearStructured = true }
+                        } else {
+                            if workout.structuredWorkoutID != nil {
+                                Text("The previously attached structured workout was removed.")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Button("Attach Structured Workout") { pickingStructuredWorkout = true }
+                            Text("Optional. Attaching a structured workout guides segments during this scheduled run without changing your plan dates or adherence rules.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
                         }
                     }
                 }
@@ -55,6 +87,28 @@ struct TrainingWorkoutDetailView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in now = .now }
         .confirmationDialog("Remove this association? The recorded run and Apple Health data will remain.", isPresented: $remove, titleVisibility: .visible) {
             Button("Remove Association", role: .destructive) { action { try store.training.removeAssociation(workoutID) } }
+        }
+        .confirmationDialog("Attach \"\(pendingStructuredSelection?.name ?? "")\" to this scheduled workout?", isPresented: $confirmsStructuredChange, titleVisibility: .visible) {
+            Button("Confirm Attachment") {
+                if let selection = pendingStructuredSelection {
+                    action { try store.training.setStructuredWorkout(selection.id, for: workoutID) }
+                }
+                pendingStructuredSelection = nil
+            }
+            Button("Cancel", role: .cancel) { pendingStructuredSelection = nil }
+        }
+        .confirmationDialog("Remove the structured workout from this scheduled day? Completed runs keep their original snapshots.", isPresented: $confirmsClearStructured, titleVisibility: .visible) {
+            Button("Remove Structured Workout", role: .destructive) {
+                action { try store.training.setStructuredWorkout(nil, for: workoutID) }
+            }
+        }
+        .sheet(isPresented: $pickingStructuredWorkout) {
+            NavigationStack {
+                StructuredWorkoutPickerSheet { chosen in
+                    pendingStructuredSelection = chosen
+                    confirmsStructuredChange = true
+                }
+            }
         }
     }
     private func action(_ operation: () throws -> Void) { do { try operation(); error = nil } catch { self.error = error.localizedDescription } }

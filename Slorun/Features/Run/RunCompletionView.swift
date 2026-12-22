@@ -49,6 +49,7 @@ struct RunCompletionView: View {
                 }
                 if !snapshot.isSample {
                     RunGoalStatusView(goal: snapshot.goal, progress: snapshot.goalProgress, issue: snapshot.goalIssue)
+                    StructuredWorkoutResultView(result: snapshot.structuredWorkoutResult, issue: snapshot.workoutResultIssue)
                 }
                 if let splits = snapshot.splitInsights, splits.completed > 0 {
                     RunSplitSummary(insights: splits)
