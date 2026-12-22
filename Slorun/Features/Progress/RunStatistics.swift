@@ -61,6 +61,21 @@ enum RunStatistics {
         return RunPeriodSummary(start: interval.start, end: now, runs: runs, distances: distances, comparisonDistance: comparison)
     }
 
+    static func preparationEstimate(targetMeters: Double, history: [RunHistoryEntry], now: Date) -> TimeInterval? {
+        guard targetMeters.isFinite, targetMeters >= 1000 else { return nil }
+        let paces = history.prefix(30).lazy.compactMap { entry -> Double? in
+            let snapshot = entry.snapshot
+            guard !snapshot.isSample, snapshot.storedID != nil, let run = snapshot.recordedRun,
+                  (0...60 * 86_400).contains(now.timeIntervalSince(run.startedAt)),
+                  (max(1000, targetMeters * 0.67)...(targetMeters * 1.5)).contains(run.metrics.distanceMeters),
+                  let pace = run.metrics.averagePaceSecondsPerKilometer,
+                  RunGoalEstimate.validPace.contains(pace) else { return nil }
+            return pace
+        }.prefix(3).sorted()
+        guard paces.count == 3 else { return nil }
+        return RunGoalEstimate(seconds: paces[1] * targetMeters / 1000, from: now)?.remainingSeconds
+    }
+
     static func longestRun(_ history: [RunHistoryEntry]) -> Double? {
         history.filter { !$0.snapshot.isSample && $0.snapshot.storedID != nil }
             .map(\.snapshot.distanceKilometers).filter { $0 > 0 }.max()

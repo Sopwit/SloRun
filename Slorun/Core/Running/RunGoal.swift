@@ -35,12 +35,66 @@ nonisolated struct RunGoalProgress: Equatable, Sendable {
     let target: Double
     var reached: Bool { actual >= target }
     var fraction: Double { min(1, max(0, actual / target)) }
+    var remaining: Double { max(0, target - actual) }
+
+    func estimate(at date: Date, stablePace: Double?, activelyTracking: Bool) -> RunGoalEstimate? {
+        guard activelyTracking, !reached, let stablePace,
+              RunGoalEstimate.validPace.contains(stablePace) else { return nil }
+        let seconds = goal.kind == "distance" ? remaining / 1000 * stablePace : remaining
+        return RunGoalEstimate(seconds: seconds, from: date)
+    }
+}
+
+nonisolated struct RunGoalEstimate: Equatable, Sendable {
+    // A conservative range for extrapolating outdoor running pace (seconds per kilometer).
+    static let validPace: ClosedRange<Double> = 120...1200
+    let remainingSeconds: TimeInterval
+    let finish: Date
+
+    init?(seconds: TimeInterval, from date: Date) {
+        guard seconds.isFinite, seconds > 0, seconds <= 12 * 3600,
+              date.timeIntervalSinceReferenceDate.isFinite else { return nil }
+        remainingSeconds = seconds
+        finish = date.addingTimeInterval(seconds)
+    }
+}
+
+nonisolated struct PlannedRunContext: Equatable, Sendable {
+    let workoutID: UUID
+    let title: String
+}
+
+nonisolated enum RunMode: Equatable, Sendable {
+    case free, distance, duration, planned
+
+    var title: String {
+        switch self {
+        case .free: String(localized: "Free Run")
+        case .distance: String(localized: "Distance Goal")
+        case .duration: String(localized: "Duration Goal")
+        case .planned: String(localized: "Planned Workout")
+        }
+    }
 }
 
 nonisolated struct RunOptions: Equatable, Sendable {
     var goal: RunGoal = .open
     var autoPause = false
     var kilometerAlerts = true
+    var plannedWorkout: PlannedRunContext?
+
+    var mode: RunMode {
+        if plannedWorkout != nil { return .planned }
+        switch goal {
+        case .open: return .free
+        case .distance: return .distance
+        case .duration: return .duration
+        }
+    }
+
+    var isValid: Bool {
+        goal.isValid && (plannedWorkout == nil || goal.kind == "duration")
+    }
 }
 
 nonisolated struct RunMilestone: Identifiable, Equatable, Sendable {

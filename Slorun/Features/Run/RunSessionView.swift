@@ -88,6 +88,16 @@ struct RunSessionView: View {
                 }
             }
         }
+        .onChange(of: model.goalProgress?.reached) { old, reached in
+            if old != true, reached == true, model.state == .active, UIAccessibility.isVoiceOverRunning {
+                UIAccessibility.post(notification: .announcement, argument: String(localized: "Goal reached. Recording continues."))
+            }
+        }
+        .onChange(of: model.recentlyAutoResumed) { _, resumed in
+            if resumed, UIAccessibility.isVoiceOverRunning {
+                UIAccessibility.post(notification: .announcement, argument: String(localized: "Automatically resumed"))
+            }
+        }
         .onChange(of: model.countdownStep) { _, step in
             if UIAccessibility.isVoiceOverRunning {
                 UIAccessibility.post(notification: .announcement, argument: step.display)
@@ -137,7 +147,7 @@ struct RunSessionView: View {
                     VStack(alignment: .leading, spacing: SlorunSpacing.standard) {
                         status
                         if model.options.goal != .open {
-                            RunGoalStatusView(goal: model.options.goal, progress: model.goalProgress)
+                            goalStatus
                         }
                         RunRouteMapView(route: model.routeGeometry, live: true,
                                         paused: model.state != .active, trackingMessage: model.trackingMessage)
@@ -172,6 +182,12 @@ struct RunSessionView: View {
                 .font(.title.weight(.bold))
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityFocused($statusFocused)
+            if let workout = model.options.plannedWorkout {
+                Text(workout.title).font(.subheadline).foregroundStyle(.secondary)
+            }
+            if model.recentlyAutoResumed {
+                Label("Automatically resumed", systemImage: "play.circle").font(.subheadline)
+            }
             if model.state == .paused, model.pauseReason == .automatic {
                 Text("Steady movement with good GPS can resume your run. You can also tap Resume.")
                     .font(.body).foregroundStyle(.secondary)
@@ -210,23 +226,45 @@ struct RunSessionView: View {
                     ? AnyLayout(VStackLayout(alignment: .leading, spacing: SlorunSpacing.large))
                     : AnyLayout(HStackLayout(alignment: .top, spacing: SlorunSpacing.standard))
                 metricLayout {
-                    elapsedMetric
+                    timeMetric("Active time", seconds: live.activeSeconds)
                     distanceMetric(meters: live.distanceMeters)
                 }
                 RunMetricView(title: "Average pace", value: format.pace(secondsPerKilometer: live.averagePaceSecondsPerKilometer), unit: paceUnit)
                 if model.options.goal != .open {
-                    RunGoalStatusView(goal: model.options.goal, progress: model.goalProgress)
+                    goalStatus
                 }
-                if let heartRate = model.snapshot.heartRate {
-                    RunMetricView(title: "Heart Rate", value: heartRate.formatted(), unit: "beats per minute")
+                DisclosureGroup("Run metrics") {
+                    VStack(alignment: .leading, spacing: SlorunSpacing.medium) {
+                        if let timing = model.tracker.timing(at: model.displayInstant) {
+                            timeMetric("Total time", seconds: timing.totalSeconds)
+                            timeMetric("Paused time", seconds: timing.pausedSeconds)
+                        }
+                        Text("Kilometer split \(model.tracker.splits.count + 1) · \(model.tracker.splits.count) completed")
+                        if let gain = live.elevationGainMeters {
+                            let elevation = Measurement(value: gain, unit: UnitLength.meters)
+                                .converted(to: format.unit == .miles ? .feet : .meters)
+                                .formatted(.measurement(width: .wide, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(0))))
+                            Text(live.elevationIsComplete ? "Elevation gain · \(elevation)" : "Partial elevation gain · \(elevation)")
+                        } else {
+                            Text("Elevation gain unavailable")
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.top, SlorunSpacing.small)
                 }
             }
             .padding(SlorunSpacing.large)
         }
     }
 
-    private var elapsedMetric: some View {
-        RunMetricView(title: "Elapsed time", value: model.snapshot.elapsedTime, unit: RunMetricView.elapsedUnit(seconds: model.snapshot.elapsedSeconds))
+    private var goalStatus: some View {
+        RunGoalStatusView(goal: model.options.goal, progress: model.goalProgress, live: true,
+                          estimate: model.goalEstimate)
+    }
+
+    private func timeMetric(_ title: LocalizedStringKey, seconds: TimeInterval) -> some View {
+        RunMetricView(title: title, value: DistanceFormat.clock(seconds),
+                      unit: RunMetricView.elapsedUnit(seconds: Int(seconds)))
     }
 
     private func distanceMetric(meters: Double) -> some View {

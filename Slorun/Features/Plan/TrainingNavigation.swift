@@ -6,6 +6,11 @@ import Observation
     var title: String?
     var goal: RunGoal?
     var requestID: UUID?
+    var plannedWorkout: PlannedRunContext? {
+        guard let workoutID, let title else { return nil }
+        return PlannedRunContext(workoutID: workoutID, title: title)
+    }
+
     func prepare(_ workout: TrainingWorkout) {
         workoutID = workout.id; title = workout.kind.title
         goal = .duration(seconds: Double(workout.targetMinutes * 60)); requestID = UUID()

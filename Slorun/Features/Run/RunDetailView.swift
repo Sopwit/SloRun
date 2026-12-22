@@ -2,6 +2,7 @@ import SwiftUI
 import Charts
 
 struct RunDetailView: View {
+    @Environment(RunStore.self) private var store: RunStore?
     @Environment(\.distanceFormat) private var format
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let snapshot: RunSessionSnapshot
@@ -18,7 +19,7 @@ struct RunDetailView: View {
                 if let id = snapshot.storedID { HealthRunStatusView(id: id) }
                 RunMetricView(title: "Distance", value: format.number(meters: snapshot.distanceKilometers * 1000), unit: LocalizedStringKey(format.unit.title.lowercased()), prominent: true)
                 RunMetricView(title: "Average Pace", value: format.pace(secondsPerKilometer: snapshot.actualAveragePace), unit: LocalizedStringKey(format.unit.paceDescription))
-                RunMetricView(title: "Duration", value: snapshot.elapsedTime, unit: RunMetricView.elapsedUnit(seconds: snapshot.elapsedSeconds))
+                RunTimeSummary(snapshot: snapshot)
                 if let heartRate = snapshot.heartRate {
                     RunMetricView(title: "Heart Rate", value: heartRate.formatted(), unit: "beats per minute")
                 }
@@ -41,6 +42,9 @@ struct RunDetailView: View {
                 SlorunSection("Splits") {
                     if let issue = snapshot.splitIssue { Text(issue).foregroundStyle(.secondary) }
                     else if snapshot.splits.isEmpty { Text("No completed kilometer splits.").foregroundStyle(.secondary) }
+                    if let insights = snapshot.splitInsights, insights.completed > 0 {
+                        RunSplitSummary(insights: insights)
+                    }
                     ForEach(snapshot.splits) { split in
                         VStack(alignment: .leading, spacing: SlorunSpacing.extraSmall) {
                             Text("Kilometer split \(split.id) · \(format.distance(meters: split.distanceKilometers * 1000))").font(.headline)
@@ -85,18 +89,31 @@ struct RunDetailView: View {
                 SlorunSection("Elevation") {
                     if let gain = snapshot.elevationGainMeters {
                         Text("Gain: \(gain.formatted(.number.precision(.fractionLength(0)))) m")
-                        Text(snapshot.elevationIsComplete ? "GPS altitude estimate." : "Incomplete GPS altitude estimate; some samples lacked reliable altitude.")
+                        Text(snapshot.elevationIsComplete ? "GPS altitude estimate." : "Partial GPS altitude estimate due to missing or unreliable fixes.")
                             .foregroundStyle(.secondary)
                     } else { Text("Reliable elevation data is unavailable.") }
                 }
                 SlorunSection("Run Information") {
-                    Text("Type: Free Run")
+                    if let goal = snapshot.goal {
+                        LabeledContent("Run mode", value: RunOptions(goal: goal, plannedWorkout: snapshot.plannedWorkout).mode.title)
+                    }
+                    if let title = snapshot.plannedWorkout?.title {
+                        LabeledContent("Planned workout", value: title)
+                    } else if let title = associatedWorkoutTitle {
+                        LabeledContent("Associated workout", value: title)
+                    }
                     Text(snapshot.isSample ? "Source: Slorun demo fixture" : "Source: iPhone Core Location")
                     Text(snapshot.storedID != nil ? "Storage: Saved on this iPhone" : "Storage: Not saved")
                     if let run = snapshot.recordedRun {
                         Text("Started: \(run.startedAt.formatted(date: .omitted, time: .standard))")
                         Text("Finished: \(run.endedAt.formatted(date: .omitted, time: .standard))")
-                        Text("Accepted GPS points: \(run.route.count)")
+                        if snapshot.routeIssue == nil {
+                            Text("Accepted GPS points: \(run.route.count)")
+                            if run.route.first?.segment != run.route.last?.segment {
+                                Text("The route contains separate GPS segments. Pauses and signal gaps can interrupt route coverage.")
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
                     }
                 }
             }
@@ -113,6 +130,11 @@ struct RunDetailView: View {
         }
     }
 
+
+    private var associatedWorkoutTitle: String? {
+        guard let id = snapshot.storedID else { return nil }
+        return store?.training.plans.lazy.flatMap(\.workouts).first { $0.runID == id }?.kind.title
+    }
 }
 
 #Preview("Detail") { NavigationStack { RunDetailView(snapshot: RunDemoData.sample) } }

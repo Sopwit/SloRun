@@ -10,6 +10,8 @@ nonisolated struct RunTracker {
     private(set) var lastRejection: LocationFilter.Rejection?
     private(set) var completedRun: RecordedRun?
     private var startedAt: Date?
+    private var startedAtSeconds: TimeInterval?
+    private var finishedAtSeconds: TimeInterval?
     private var segmentStart: RunInstant?
     private var accumulatedSeconds: TimeInterval = 0
     private var previous: LocationSample?
@@ -35,8 +37,10 @@ nonisolated struct RunTracker {
     mutating func start(at now: RunInstant) {
         guard state == .preparing else { return }
         startedAt = now.date
+        startedAtSeconds = now.seconds
         segmentStart = now
         state = .running
+        lastRejection = nil
         clearBaseline()
     }
 
@@ -56,6 +60,7 @@ nonisolated struct RunTracker {
         guard state == .paused else { return }
         segmentStart = now
         state = .running
+        lastRejection = nil
         clearBaseline()
     }
 
@@ -64,6 +69,7 @@ nonisolated struct RunTracker {
         accumulatedSeconds = elapsed(at: now)
         segmentStart = nil
         state = .finished
+        finishedAtSeconds = now.seconds
         paceWindow.removeAll()
         let result = RecordedRun(startedAt: startedAt, endedAt: now.date, metrics: metrics(at: now), route: route, splits: splits)
         completedRun = result
@@ -153,6 +159,29 @@ nonisolated struct RunTracker {
                           currentPaceSecondsPerKilometer: pace,
                           elevationGainMeters: hasElevation ? elevationGain : nil,
                           elevationIsComplete: hasElevation && elevationComplete)
+    }
+
+    func timing(at now: RunInstant) -> RunTiming? {
+        guard let startedAtSeconds else { return nil }
+        return RunTiming(totalSeconds: (finishedAtSeconds ?? now.seconds) - startedAtSeconds,
+                         activeSeconds: elapsed(at: now))
+    }
+
+    var hasAcceptedFixInSegment: Bool { latestFixSeconds != nil }
+
+    func stableGoalPace(at now: RunInstant) -> Double? {
+        guard state == .running, lastRejection == nil,
+              let latestFixSeconds, (0...LocationFilter.maximumAge).contains(now.seconds - latestFixSeconds),
+              paceWindow.count >= 4, let first = paceWindow.first, let last = paceWindow.last,
+              last.time - first.time >= 15, last.distance - first.distance >= 50,
+              let middle = paceWindow.dropFirst().dropLast().min(by: {
+                  abs($0.time - (first.time + last.time) / 2) < abs($1.time - (first.time + last.time) / 2)
+              }), middle.time - first.time >= 5, last.time - middle.time >= 5 else { return nil }
+        let early = (middle.time - first.time) * 1000 / (middle.distance - first.distance)
+        let late = (last.time - middle.time) * 1000 / (last.distance - middle.distance)
+        guard RunGoalEstimate.validPace.contains(early), RunGoalEstimate.validPace.contains(late),
+              max(early, late) <= 1.5 * min(early, late) else { return nil }
+        return (last.time - first.time) * 1000 / (last.distance - first.distance)
     }
 
     private mutating func clearBaseline() {

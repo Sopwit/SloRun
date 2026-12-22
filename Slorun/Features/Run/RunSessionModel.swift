@@ -11,6 +11,7 @@ final class RunSessionModel {
     }
     enum PauseReason { case manual, automatic }
     private(set) var options = RunOptions()
+    private var automaticResumeAt: TimeInterval?
     private(set) var pauseReason: PauseReason = .manual
     private(set) var milestones: [RunMilestone] = []
     @ObservationIgnored private var deliveredMilestones = 0
@@ -116,6 +117,17 @@ final class RunSessionModel {
         let metrics = tracker.metrics(at: displayInstant)
         return options.goal.progress(distanceMeters: metrics.distanceMeters, activeSeconds: metrics.activeSeconds)
     }
+    var goalEstimate: RunGoalEstimate? {
+        guard state == .active, trackingIssue == nil else { return nil }
+        return goalProgress?.estimate(at: displayInstant.date, stablePace: tracker.stableGoalPace(at: displayInstant),
+                                      activelyTracking: true)
+    }
+
+    var recentlyAutoResumed: Bool {
+        guard state == .active, let automaticResumeAt else { return false }
+        return (0...8).contains(displayInstant.seconds - automaticResumeAt)
+    }
+
     var recentMilestone: RunMilestone? {
         guard options.kilometerAlerts, state == .active || state == .paused,
               let event = milestones.last, (0...8).contains(displayInstant.seconds - event.occurredAt) else { return nil }
@@ -128,17 +140,48 @@ final class RunSessionModel {
         deliveredMilestones += 1
         return event
     }
-    func configure(options: RunOptions) {
-        guard state == .preparing, options.goal.isValid else { return }
+    @discardableResult
+    func configure(options: RunOptions) -> Bool {
+        guard state == .preparing, options.isValid else { return false }
         self.options = options
+        return true
     }
+
+    enum TrackingIssue: Equatable {
+        case unauthorized, signalLost, acquiring, poorAccuracy, stale, rejected
+
+        var message: String {
+            switch self {
+            case .unauthorized: String(localized: "Precise Location is unavailable. Active time continues.")
+            case .signalLost: String(localized: "GPS signal lost. Active time continues.")
+            case .acquiring: String(localized: "Acquiring GPS. Active time continues.")
+            case .poorAccuracy: String(localized: "GPS accuracy is low. Active time continues.")
+            case .stale: String(localized: "The last GPS fix is out of date. Active time continues.")
+            case .rejected: String(localized: "Waiting for a reliable GPS fix. Active time continues.")
+            }
+        }
+    }
+
+    var trackingIssue: TrackingIssue? {
+        if location.authorization != .precise { return .unauthorized }
+        if location.issue != nil { return .signalLost }
+        switch tracker.lastRejection {
+        case .accuracy: return .poorAccuracy
+        case .stale: return .stale
+        case .speed, .order, .coordinate: return .rejected
+        case nil: break
+        }
+        guard tracker.hasAcceptedFixInSegment, let last = tracker.route.last else { return .acquiring }
+        return displayInstant.date.timeIntervalSince(last.sample.timestamp) > LocationFilter.maximumAge ? .stale : nil
+    }
+
     var trackingMessage: String? {
-        if location.authorization != .precise { return "Location access unavailable. Time continues; distance needs Precise Location." }
-        if location.issue != nil { return "GPS unavailable. Time continues; distance will resume with GPS." }
-        guard let last = tracker.route.last,
-              displayInstant.date.timeIntervalSince(last.sample.timestamp) <= LocationFilter.maximumAge,
-              tracker.lastRejection == nil else { return "Waiting for accurate GPS. Time continues." }
-        return nil
+        state == .active ? trackingIssue?.message : nil
+    }
+
+    var weatherRegion: WeatherRegion? {
+        guard state == .preparing, readiness == .ready, let readinessSample else { return nil }
+        return WeatherRegion(latitude: readinessSample.latitude, longitude: readinessSample.longitude)
     }
 
     func enableLocation() {
@@ -195,16 +238,17 @@ final class RunSessionModel {
             }
             resumeProbe = sample
             // Quality-approved movement probes never enter RunTracker, distance or the paused route.
-            if autoPausePolicy.receiveAccepted(sample, at: now, autoPaused: true) == .resume { resume() }
+            if autoPausePolicy.receiveAccepted(sample, at: now, autoPaused: true) == .resume { resume(automatically: true) }
         }
     }
 
     func start() {
         refresh()
-        guard state == .preparing, readiness == .ready, canStart(), checkpoints?.blocksNewRun != true else { return }
+        guard state == .preparing, readiness == .ready, options.isValid, canStart(), checkpoints?.blocksNewRun != true else { return }
         tracker = RunTracker()
         routeGeometry = RunRouteGeometry()
         milestones = []; deliveredMilestones = 0; resumeProbe = nil; pauseReason = .manual
+        automaticResumeAt = nil
         saveState = .notSaved
         pendingSaveID = nil
         countdownStep = .three
@@ -216,7 +260,7 @@ final class RunSessionModel {
             countdownStep = next
         } else {
             refresh()
-            guard readiness == .ready, canStart(), checkpoints?.blocksNewRun != true else { cancelCountdown(); return }
+            guard readiness == .ready, options.isValid, canStart(), checkpoints?.blocksNewRun != true else { cancelCountdown(); return }
             pendingSaveID = UUID()
             tracker.start(at: displayInstant)
             autoPausePolicy.reset(at: displayInstant)
@@ -246,10 +290,13 @@ final class RunSessionModel {
         captureCheckpoint(force: true)
         // Existing native GPS stays alive. Paused probes cannot accumulate distance or route points.
     }
-    func resume() {
+    func resume() { resume(automatically: false) }
+
+    private func resume(automatically: Bool) {
         guard state == .paused else { return }
         refresh()
         tracker.resume(at: displayInstant)
+        automaticResumeAt = automatically ? displayInstant.seconds : nil
         autoPausePolicy.reset(at: displayInstant)
         resumeProbe = nil
         state = .active
@@ -271,6 +318,8 @@ final class RunSessionModel {
         guard let run = tracker.finish(at: displayInstant) else { return }
         lastCompletedSnapshot = RunSessionSnapshot(recorded: run)
         lastCompletedSnapshot?.goal = options.goal
+        lastCompletedSnapshot?.plannedWorkout = options.plannedWorkout
+        lastCompletedSnapshot?.timing = tracker.timing(at: displayInstant)
         location.stopUpdates()
         location.setMovementMonitoring(false)
         checkingGPS = false

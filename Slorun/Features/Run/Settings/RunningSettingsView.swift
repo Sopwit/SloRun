@@ -2,6 +2,7 @@ import SwiftUI
 
 struct RunningSettingsView: View {
     @Environment(RunPreferences.self) private var preferences
+    @Environment(RunWeather.self) private var weather: RunWeather?
     var body: some View {
         @Bindable var preferences = preferences
         Form {
@@ -16,6 +17,15 @@ struct RunningSettingsView: View {
                     .font(SlorunTypography.supporting).foregroundStyle(.secondary)
             } footer: { Text("Changes apply to the next run. Auto-pause is off by default.") }
             Section("Default goal") { RunGoalEditor(goal: $preferences.defaultGoal) }
+            Section("Weather") {
+                Toggle("Show nearby weather", isOn: $preferences.showWeather)
+                    .disabled(weather?.isConfigured != true)
+                Text("When you check weather in Run, Slorun rounds your authorized GPS location and sends the approximate area to Apple Weather. Home can show the last checked area. Weather needs a network connection.")
+                    .font(SlorunTypography.supporting).foregroundStyle(.secondary)
+                if weather?.isConfigured != true {
+                    Text("WeatherKit is unavailable on this build.").foregroundStyle(.secondary)
+                }
+            }
             Section("GPS & battery") {
                 Text("Allow Precise Location and record outdoors. Buildings and trees can reduce accuracy. Missing or poor GPS does not mean you have stopped.")
                 Text("Auto-pause requests stationary GPS updates and can use more battery. GPS remains on while paused to detect movement. You can pause and resume manually at any time.")
@@ -36,9 +46,9 @@ struct RunGoalEditor: View {
             default: goal = .open
             }
         })) {
-            Text("Open run").tag("open")
-            Text("Distance").tag("distance")
-            Text("Duration").tag("duration")
+            Text("Free Run (open-ended)").tag("open")
+            Text("Distance Goal").tag("distance")
+            Text("Duration Goal").tag("duration")
         }
         if case .distance(let meters) = goal {
             Stepper(value: Binding(get: { meters / 1000 }, set: { goal = .distance(meters: $0 * 1000) }),
@@ -62,6 +72,8 @@ struct RunGoalStatusView: View {
     let goal: RunGoal?
     let progress: RunGoalProgress?
     var issue: String? = nil
+    var live = false
+    var estimate: RunGoalEstimate?
     var body: some View {
         VStack(alignment: .leading, spacing: SlorunSpacing.small) {
             if let issue { Text(issue).foregroundStyle(.secondary) }
@@ -71,9 +83,28 @@ struct RunGoalStatusView: View {
                     SwiftUI.ProgressView(value: progress.fraction)
                         .accessibilityLabel("Goal progress")
                         .accessibilityValue(format.goalDetail(progress))
-                    Text(progress.reached ? "Goal reached" : "Goal in progress")
+                    if progress.reached {
+                        Text("Goal reached")
+                    } else if live {
+                        Text("\(((progress.fraction * 100).rounded(.down) / 100).formatted(.percent.precision(.fractionLength(0)))) complete")
+                        if case .distance = progress.goal {
+                            Text("\(format.distance(meters: progress.remaining)) remaining")
+                        } else {
+                            Text("\(DistanceFormat.clock(progress.remaining.rounded(.up))) active time remaining")
+                        }
+                        if let estimate {
+                            Text("Estimated time left · \(DistanceFormat.clock(estimate.remainingSeconds.rounded(.up)))")
+                            Text("Estimated goal time · \(estimate.finish, format: .dateTime.hour().minute())")
+                        }
+                    } else {
+                        Text("Goal not reached")
+                    }
                     Text(format.goalDetail(progress)).foregroundStyle(.secondary).monospacedDigit()
-                } else { Text("No target · run at your own pace").foregroundStyle(.secondary) }
+                } else if goal == .open {
+                    Text("Run at your own pace").foregroundStyle(.secondary)
+                } else {
+                    Text("Goal progress unavailable").foregroundStyle(.secondary)
+                }
             } else { Text("No goal recorded").foregroundStyle(.secondary) }
         }
     }

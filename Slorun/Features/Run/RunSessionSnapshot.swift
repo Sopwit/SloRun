@@ -26,6 +26,19 @@ struct RunSessionSnapshot {
     let heartRate: Int?
     let splits: [Split]
     var goal: RunGoal? = nil
+    var plannedWorkout: PlannedRunContext?
+    var timing: RunTiming?
+
+    var splitInsights: RunSplitInsights? {
+        guard splitIssue == nil, let recordedRun else { return nil }
+        return RunSplitInsights(splits: recordedRun.splits)
+    }
+
+    var recordedClockSpan: TimeInterval? {
+        guard let recordedRun else { return nil }
+        let span = recordedRun.endedAt.timeIntervalSince(recordedRun.startedAt)
+        return RunTiming(totalSeconds: span, activeSeconds: recordedRun.metrics.activeSeconds)?.totalSeconds
+    }
     var goalIssue: String?
     var healthState: HealthExportState = .notConfigured
     var storedID: UUID?

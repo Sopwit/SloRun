@@ -5,7 +5,7 @@ Xcode 27, the installed Swift 6.4 compiler in Swift 6 language mode, and an iOS 
 minimum. Development favors local-first data ownership and minimal dependencies.
 Phase 2 implements real iPhone outdoor recording with Core Location. Phase 3 adds
 native MapKit live and completed route presentation. Phase 4 adds on-device SwiftData
-persistence and real History/Home/Progress. Phase 5 adds optional Apple Health export. Phase 6 adds a native watchOS workout companion. App networking remains deferred.
+persistence and real History/Home/Progress. Phase 5 adds optional Apple Health export. Phase 6 adds a native watchOS workout companion. SLR-B-001 adds optional native Apple Weather for preparation and Home.
 
 ## Current structure
 
@@ -670,3 +670,27 @@ remain available; increased contrast thickens route strokes. Existing Reduce Mot
 semantic light/dark colors and accessibility-size chart fallback remain. Full physical VoiceOver,
 Switch Control, keyboard, high-contrast and locked/background acceptance is still required.
 See `docs/PHASE9_VALIDATION.md` for exact evidence and limits.
+
+
+## SLR-B-001 — Run configuration, insights, and weather
+
+`RunOptions` derives Free Run, Distance Goal, Duration Goal, and Planned Workout
+from `RunGoal` and optional in-memory workout context. Preparation validates the
+selected workout against the plan store. The model freezes options at countdown
+and checks GPS/recovery/start admission at Start and GO. Save retains the existing goal
+metadata. The plan store remains the authority for an explicitly confirmed workout
+association.
+
+`RunTracker` continues to own timing and accepted GPS data. Its monotonic start/finish
+and active intervals provide live total and paused time and the immediate completion
+summary. Stored runs expose the recorded start/finish clock span with its limitations.
+Goal estimates and split insights derive from accepted metrics. No change to the
+filter, distance accumulation, pace display algorithm, or SwiftData schema was needed.
+
+`Core/Weather` contains the `RunWeatherProvider` boundary, optional WeatherKit adapter,
+and an app-scoped main-actor coordinator. A weather check uses one rounded,
+quality-approved preparation fix. `RunWeather` owns one temporary in-memory cache,
+request admission, cooldown, and freshness. Home reads the last checked area.
+The existing app root shares location authorization and supplies these dependencies.
+See [SLR-B-001 validation](SLR_B001_VALIDATION.md) for activation, privacy, metric
+definitions, and deferred checks.

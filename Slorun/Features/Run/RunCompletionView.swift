@@ -24,7 +24,7 @@ struct RunCompletionView: View {
                         Label("Saved to Slorun", systemImage: "checkmark.circle.fill")
                         if let id = snapshot.storedID {
                             HealthRunStatusView(id: id)
-                            if let workoutID = trainingIntent?.workoutID {
+                            if let workoutID = snapshot.plannedWorkout?.workoutID {
                                 PlannedRunAssociationStatus(workoutID: workoutID, runID: id)
                             }
                         }
@@ -40,9 +40,15 @@ struct RunCompletionView: View {
                 SlorunSectionHeading("Run summary")
                 RunMetricView(title: "Distance", value: format.number(meters: snapshot.distanceKilometers * 1000), unit: LocalizedStringKey(format.unit.title.lowercased()), prominent: true)
                 RunMetricView(title: "Average Pace", value: format.pace(secondsPerKilometer: snapshot.actualAveragePace), unit: LocalizedStringKey(format.unit.paceDescription))
-                RunMetricView(title: "Time", value: snapshot.elapsedTime, unit: RunMetricView.elapsedUnit(seconds: snapshot.elapsedSeconds))
+                RunTimeSummary(snapshot: snapshot)
+                if let planned = snapshot.plannedWorkout {
+                    Label(planned.title, systemImage: "calendar")
+                }
                 if !snapshot.isSample {
                     RunGoalStatusView(goal: snapshot.goal, progress: snapshot.goalProgress, issue: snapshot.goalIssue)
+                }
+                if let splits = snapshot.splitInsights, splits.completed > 0 {
+                    RunSplitSummary(insights: splits)
                 }
                 NavigationLink {
                     if case .saved(let id) = saveState {
