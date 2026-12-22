@@ -15,6 +15,13 @@ final class RunPreferences {
             }
         }
     }
+    var assistant: AssistantPreferences {
+        didSet {
+            if let data = try? JSONEncoder().encode(assistant) {
+                defaults.set(data, forKey: "run.assistant.v1")
+            }
+        }
+    }
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         distanceUnit = DistanceUnit(rawValue: defaults.string(forKey: "run.distanceUnit.v1") ?? "") ?? .kilometers
@@ -23,5 +30,9 @@ final class RunPreferences {
         kilometerAlerts = defaults.object(forKey: "run.kilometerAlerts") as? Bool ?? true
         let goal = defaults.data(forKey: "run.defaultGoal.v1").flatMap { try? JSONDecoder().decode(RunGoal.self, from: $0) }
         if let goal, goal.isValid { defaultGoal = goal } else { defaultGoal = .open }
+        let storedAssistant = defaults.data(forKey: "run.assistant.v1").flatMap {
+            try? JSONDecoder().decode(AssistantPreferences.self, from: $0)
+        }
+        assistant = storedAssistant ?? AssistantPreferences()
     }
 }

@@ -2,9 +2,27 @@ import SwiftUI
 
 struct PlanView: View {
     @Environment(RunStore.self) private var store
+    @Environment(RunPreferences.self) private var preferences
+    @Environment(TrainingRunIntent.self) private var trainingIntent: TrainingRunIntent?
+    @Environment(RecommendationDismissalStore.self) private var dismissals: RecommendationDismissalStore?
+    @Environment(\.distanceFormat) private var format
     @State private var creating = false
     @State private var now = Date.now
     private var training: TrainingStore { store.training }
+
+    private var planRecommendation: RunRecommendation? {
+        LocalRecommendationEngine.recommendations(
+            for: .plan,
+            limit: 1,
+            history: store.history,
+            activePlan: training.active,
+            validRunIDs: training.validRunIDs,
+            defaultGoal: preferences.defaultGoal,
+            format: format,
+            dismissedIDs: dismissals?.dismissedIDs ?? [],
+            now: now
+        ).first
+    }
     var body: some View {
         List {
             if let error = training.error { Section { SlorunFeedback(title: "Plans unavailable", message: error, kind: .error); Button("Retry") { store.refresh() } } }
@@ -13,6 +31,28 @@ struct PlanView: View {
             }
             if let plan = training.active {
                 Section("Current plan") { NavigationLink { TrainingPlanDetailView(id: plan.id) } label: { TrainingPlanSummary(plan: plan, now: now) } }
+                if let recommendation = planRecommendation {
+                    Section("Suggested next step") {
+                        VStack(alignment: .leading, spacing: SlorunSpacing.small) {
+                            Text(recommendation.title).font(.headline)
+                            Text(recommendation.message)
+                            Text(recommendation.reason)
+                                .font(SlorunTypography.supporting)
+                                .foregroundStyle(.secondary)
+                            HStack(spacing: SlorunSpacing.medium) {
+                                if case .preparePlannedWorkout(_, let workoutID, _, _) = recommendation.action,
+                                   let workout = plan.workouts.first(where: { $0.id == workoutID }) {
+                                    Button("Prepare Workout") { trainingIntent?.prepare(workout) }
+                                        .buttonStyle(SlorunSecondaryButtonStyle())
+                                }
+                                Button("Dismiss") { dismissals?.dismiss(recommendation.id) }
+                                    .buttonStyle(.borderless)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        .padding(.vertical, SlorunSpacing.extraSmall)
+                    }
+                }
             } else {
                 Section {
                     ContentUnavailableView("No active plan", systemImage: "calendar", description: Text("Create a suggested schedule or resume a paused plan. Free Run is always available."))

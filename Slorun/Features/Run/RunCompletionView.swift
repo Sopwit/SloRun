@@ -3,6 +3,9 @@ import SwiftUI
 struct RunCompletionView: View {
     @Environment(\.distanceFormat) private var format
     @Environment(TrainingRunIntent.self) private var trainingIntent: TrainingRunIntent?
+    @Environment(RunStore.self) private var store: RunStore?
+    @Environment(RunPreferences.self) private var preferences: RunPreferences?
+    @Environment(RecommendationDismissalStore.self) private var dismissals: RecommendationDismissalStore?
     let snapshot: RunSessionSnapshot
     var saveState: RunSessionModel.SaveState = .notSaved
     var retrySave: () -> Void = {}
@@ -50,6 +53,21 @@ struct RunCompletionView: View {
                 if let splits = snapshot.splitInsights, splits.completed > 0 {
                     RunSplitSummary(insights: splits)
                 }
+                if !snapshot.isSample, let store {
+                    PostRunInsightsSection(insights: PostRunInsightEngine.insights(
+                        for: snapshot,
+                        history: store.history,
+                        activePlan: store.training.active,
+                        validRunIDs: store.training.validRunIDs,
+                        format: format
+                    ))
+                    if let recommendation = completionRecommendation(store: store) {
+                        RecommendationCardView(
+                            recommendation: recommendation,
+                            onDismiss: { dismissals?.dismiss(recommendation.id) }
+                        )
+                    }
+                }
                 NavigationLink {
                     if case .saved(let id) = saveState {
                         StoredRunDetailView(id: id, done: { trainingIntent?.clear(); done() })
@@ -66,6 +84,19 @@ struct RunCompletionView: View {
         }
         .background(SlorunTheme.background)
         .onAppear { titleFocused = true }
+    }
+
+    private func completionRecommendation(store: RunStore) -> RunRecommendation? {
+        LocalRecommendationEngine.recommendations(
+            for: .completion,
+            limit: 1,
+            history: store.history,
+            activePlan: store.training.active,
+            validRunIDs: store.training.validRunIDs,
+            defaultGoal: preferences?.defaultGoal ?? .open,
+            format: format,
+            dismissedIDs: dismissals?.dismissedIDs ?? []
+        ).first
     }
 }
 

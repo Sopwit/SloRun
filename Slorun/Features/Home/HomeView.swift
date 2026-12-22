@@ -3,9 +3,39 @@ import SwiftUI
 struct HomeView: View {
     @Environment(\.distanceFormat) private var format
     @Environment(RunStore.self) private var store
+    @Environment(RunPreferences.self) private var preferences
+    @Environment(TrainingRunIntent.self) private var trainingIntent: TrainingRunIntent?
+    @Environment(RunWeather.self) private var weather: RunWeather?
+    @Environment(RecommendationDismissalStore.self) private var dismissals: RecommendationDismissalStore?
     var openRun: () -> Void = {}
     var weatherAuthorized = false
+    @State private var selectedRunID: UUID?
+    @State private var selectedPlanID: UUID?
     private var week: RunPeriodSummary { RunStatistics.period(.week, history: store.history) }
+
+    private var homeRecommendation: RunRecommendation? {
+        guard store.historyError == nil else { return nil }
+        let weatherNote: RecommendationWeatherNote?
+        if preferences.showWeather, weatherAuthorized,
+           let reading = weather?.reading(for: nil, at: .now),
+           reading.freshness != .stale,
+           let condition = reading.report.conditions.condition {
+            weatherNote = RecommendationWeatherNote(conditionSummary: condition)
+        } else {
+            weatherNote = nil
+        }
+        return LocalRecommendationEngine.recommendations(
+            for: .home,
+            limit: 1,
+            history: store.history,
+            activePlan: store.training.active,
+            validRunIDs: store.training.validRunIDs,
+            defaultGoal: preferences.defaultGoal,
+            format: format,
+            weatherNote: weatherNote,
+            dismissedIDs: dismissals?.dismissedIDs ?? []
+        ).first
+    }
 
     var body: some View {
         ScrollView {
@@ -24,6 +54,13 @@ struct HomeView: View {
                             .font(SlorunTypography.hero).monospacedDigit()
                         Text("\(week.runs.count) saved \(week.runs.count == 1 ? "run" : "runs")")
                     }
+                }
+                if let recommendation = homeRecommendation {
+                    RecommendationCardView(
+                        recommendation: recommendation,
+                        onAction: { handleRecommendationAction($0) },
+                        onDismiss: { dismissals?.dismiss(recommendation.id) }
+                    )
                 }
                 RunWeatherCard(surface: .home(openRun: openRun), authorized: weatherAuthorized)
                 TrainingHomeCard()
@@ -45,6 +82,29 @@ struct HomeView: View {
         }
         .background(SlorunTheme.background)
         .navigationTitle("Home")
+        .navigationDestination(item: $selectedRunID) { runID in
+            StoredRunDetailView(id: runID)
+        }
+        .navigationDestination(item: $selectedPlanID) { planID in
+            TrainingPlanDetailView(id: planID)
+        }
+    }
+
+    private func handleRecommendationAction(_ action: RecommendationAction) {
+        switch action {
+        case .preparePlannedWorkout(_, let workoutID, _, _):
+            if let workout = store.training.active?.workouts.first(where: { $0.id == workoutID }) {
+                trainingIntent?.prepare(workout)
+            }
+        case .prepareGoal(let goal):
+            trainingIntent?.prepareGoal(goal)
+        case .openRunDetail(let runID):
+            selectedRunID = runID
+        case .openPlan(let planID):
+            selectedPlanID = planID
+        case .openRunPreparation:
+            openRun()
+        }
     }
 }
 

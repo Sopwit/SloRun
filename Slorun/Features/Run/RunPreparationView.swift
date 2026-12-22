@@ -5,6 +5,8 @@ struct RunPreparationView: View {
     @Environment(TrainingRunIntent.self) private var trainingIntent: TrainingRunIntent?
     @Environment(\.distanceFormat) private var format
     @Environment(RunPreferences.self) private var preferences
+    @Environment(RunWeather.self) private var weather: RunWeather?
+    @Environment(RecommendationDismissalStore.self) private var dismissals: RecommendationDismissalStore?
     @State private var goal: RunGoal = .open
     @State private var previousDefault: RunGoal?
     @Environment(RunStore.self) private var store
@@ -32,7 +34,8 @@ struct RunPreparationView: View {
     }
     private var configuration: RunOptions {
         RunOptions(goal: trainingIntent?.goal ?? goal, autoPause: preferences.autoPause,
-                   kilometerAlerts: preferences.kilometerAlerts, plannedWorkout: trainingIntent?.plannedWorkout)
+                   kilometerAlerts: preferences.kilometerAlerts, plannedWorkout: trainingIntent?.plannedWorkout,
+                   assistant: preferences.assistant)
     }
     private var canStart: Bool {
         configuration.isValid && plannedWorkoutIsAvailable && model.readiness == .ready
@@ -95,7 +98,15 @@ struct RunPreparationView: View {
                     preparationEstimate
                     Text(preferences.autoPause ? "Auto-pause on" : "Auto-pause off").foregroundStyle(.secondary)
                     Text(preferences.kilometerAlerts ? "Kilometer alerts on" : "Kilometer alerts off").foregroundStyle(.secondary)
+                    Text(preferences.assistant.voiceEnabled ? "Voice feedback on" : "Voice feedback off").foregroundStyle(.secondary)
                     NavigationLink("Running Settings") { RunningSettingsView() }
+                }
+                if let recommendation = preparationRecommendation {
+                    RecommendationCardView(
+                        recommendation: recommendation,
+                        onAction: { applyRecommendationAction($0) },
+                        onDismiss: { dismissals?.dismiss(recommendation.id) }
+                    )
                 }
                 Button {
                     guard canStart, model.configure(options: configuration) else { return }
@@ -137,9 +148,17 @@ struct RunPreparationView: View {
             }
         }
         .onAppear {
-            if previousDefault != preferences.defaultGoal {
+            if let intentGoal = trainingIntent?.goal, trainingIntent?.plannedWorkout == nil {
+                goal = intentGoal
+            } else if previousDefault != preferences.defaultGoal {
                 goal = preferences.defaultGoal
                 previousDefault = preferences.defaultGoal
+            }
+        }
+        .onChange(of: trainingIntent?.requestID) { _, _ in
+            if let intentGoal = trainingIntent?.goal, trainingIntent?.plannedWorkout == nil {
+                goal = intentGoal
+                trainingIntent?.clear()
             }
         }
         .onChange(of: preferences.defaultGoal) { _, value in
@@ -151,6 +170,50 @@ struct RunPreparationView: View {
         .onDisappear { model.leavePreparation() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { model.foreground() }
+        }
+    }
+
+    private var preparationRecommendation: RunRecommendation? {
+        guard configuration.plannedWorkout == nil else { return nil }
+        let weatherNote: RecommendationWeatherNote?
+        if preferences.showWeather,
+           let reading = weather?.reading(for: model.weatherRegion, at: model.displayInstant.date),
+           reading.freshness != .stale,
+           let condition = reading.report.conditions.condition {
+            weatherNote = RecommendationWeatherNote(conditionSummary: condition)
+        } else {
+            weatherNote = nil
+        }
+        return LocalRecommendationEngine.recommendations(
+            for: .preparation,
+            limit: 1,
+            history: store.history,
+            activePlan: store.training.active,
+            validRunIDs: store.training.validRunIDs,
+            defaultGoal: preferences.defaultGoal,
+            format: format,
+            weatherNote: weatherNote,
+            dismissedIDs: dismissals?.dismissedIDs ?? [],
+            now: model.displayInstant.date
+        ).first { recommendation in
+            if case .prepareGoal(let suggested) = recommendation.action {
+                return suggested != configuration.goal
+            }
+            return true
+        }
+    }
+
+    private func applyRecommendationAction(_ action: RecommendationAction) {
+        switch action {
+        case .preparePlannedWorkout(_, let workoutID, _, _):
+            if let workout = store.training.active?.workouts.first(where: { $0.id == workoutID }) {
+                trainingIntent?.prepare(workout)
+            }
+        case .prepareGoal(let suggestedGoal):
+            trainingIntent?.clear()
+            goal = suggestedGoal
+        case .openRunDetail, .openPlan, .openRunPreparation:
+            break
         }
     }
 

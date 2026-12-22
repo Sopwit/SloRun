@@ -10,11 +10,15 @@ final class RunSessionModel {
         case notSaved, saving, saved(UUID), failed(String)
     }
     enum PauseReason { case manual, automatic }
+    private(set) var sessionID = UUID()
     private(set) var options = RunOptions()
     private var automaticResumeAt: TimeInterval?
     private(set) var pauseReason: PauseReason = .manual
     private(set) var milestones: [RunMilestone] = []
     @ObservationIgnored private var deliveredMilestones = 0
+    private(set) var feedbackEvents: [RunFeedbackEvent] = []
+    @ObservationIgnored private var deliveredFeedbackEvents = 0
+    @ObservationIgnored private var feedbackTracker = FeedbackMilestoneTracker()
     @ObservationIgnored private var autoPausePolicy = AutoPausePolicy()
     @ObservationIgnored private var resumeProbe: LocationSample?
     private(set) var saveState: SaveState = .notSaved
@@ -140,6 +144,39 @@ final class RunSessionModel {
         deliveredMilestones += 1
         return event
     }
+    func takeNextFeedbackEvent() -> RunFeedbackEvent? {
+        guard deliveredFeedbackEvents < feedbackEvents.count else { return nil }
+        let event = feedbackEvents[deliveredFeedbackEvents]
+        deliveredFeedbackEvents += 1
+        return event
+    }
+    private func currentFeedbackMetrics() -> RunFeedbackMetricsSnapshot {
+        let live = tracker.metrics(at: displayInstant)
+        let progress = options.goal.progress(distanceMeters: live.distanceMeters, activeSeconds: live.activeSeconds)
+        return RunFeedbackMetricsSnapshot(metrics: live, goal: options.goal, goalProgress: progress)
+    }
+    private func emitFeedback(_ kind: RunFeedbackEvent.Kind, metrics: RunFeedbackMetricsSnapshot? = nil) {
+        let event = RunFeedbackEvent(
+            sessionID: sessionID,
+            occurredAt: displayInstant.seconds,
+            kind: kind,
+            metrics: metrics ?? currentFeedbackMetrics()
+        )
+        feedbackEvents.append(event)
+    }
+    private func evaluateActiveFeedback() {
+        guard state == .active else { return }
+        let events = feedbackTracker.evaluateActiveUpdate(
+            sessionID: sessionID,
+            at: displayInstant.seconds,
+            metrics: currentFeedbackMetrics(),
+            preferences: options.assistant,
+            hasGPSIssue: trackingIssue != nil
+        )
+        if !events.isEmpty {
+            feedbackEvents.append(contentsOf: events)
+        }
+    }
     @discardableResult
     func configure(options: RunOptions) -> Bool {
         guard state == .preparing, options.isValid else { return false }
@@ -190,7 +227,11 @@ final class RunSessionModel {
         location.startUpdates(background: false)
         refresh()
     }
-    func refresh() { displayInstant = clock(); captureCheckpoint() }
+    func refresh() {
+        displayInstant = clock()
+        evaluateActiveFeedback()
+        captureCheckpoint()
+    }
     func background() { refresh(); captureCheckpoint(force: true) }
     var checkpointIssue: String? { checkpoints?.issue }
     func foreground() { location.refreshAuthorization(); refresh() }
@@ -226,6 +267,7 @@ final class RunSessionModel {
                     }
                 }
             } else { autoPausePolicy.invalidate() }
+            evaluateActiveFeedback()
             captureCheckpoint()
         } else if state == .paused, pauseReason == .automatic, options.autoPause {
             guard location.authorization == .precise, location.issue == nil else {
@@ -247,7 +289,10 @@ final class RunSessionModel {
         guard state == .preparing, readiness == .ready, options.isValid, canStart(), checkpoints?.blocksNewRun != true else { return }
         tracker = RunTracker()
         routeGeometry = RunRouteGeometry()
+        sessionID = UUID()
         milestones = []; deliveredMilestones = 0; resumeProbe = nil; pauseReason = .manual
+        feedbackEvents = []; deliveredFeedbackEvents = 0
+        feedbackTracker.reset(sessionID: sessionID)
         automaticResumeAt = nil
         saveState = .notSaved
         pendingSaveID = nil
@@ -267,6 +312,9 @@ final class RunSessionModel {
             location.setMovementMonitoring(options.autoPause)
             location.startUpdates(background: true)
             state = .active
+            feedbackTracker.reset(sessionID: sessionID)
+            emitFeedback(.countdownCompleted)
+            emitFeedback(.sessionStarted)
             captureCheckpoint(force: true)
         }
     }
@@ -287,6 +335,7 @@ final class RunSessionModel {
         state = .paused
         resumeProbe = nil
         autoPausePolicy.invalidate()
+        emitFeedback(reason == .automatic ? .pausedAutomatically : .pausedManually)
         captureCheckpoint(force: true)
         // Existing native GPS stays alive. Paused probes cannot accumulate distance or route points.
     }
@@ -300,6 +349,7 @@ final class RunSessionModel {
         autoPausePolicy.reset(at: displayInstant)
         resumeProbe = nil
         state = .active
+        emitFeedback(automatically ? .resumedAutomatically : .resumedManually)
         captureCheckpoint(force: true)
     }
     func requestFinish() {
@@ -325,6 +375,12 @@ final class RunSessionModel {
         checkingGPS = false
         readinessSample = nil
         state = .completed
+        let completedMetrics = RunFeedbackMetricsSnapshot(
+            metrics: run.metrics,
+            goal: options.goal,
+            goalProgress: options.goal.progress(distanceMeters: run.metrics.distanceMeters, activeSeconds: run.metrics.activeSeconds)
+        )
+        emitFeedback(.sessionCompleted, metrics: completedMetrics)
         if pendingSaveID == nil { pendingSaveID = UUID() }
         captureCheckpoint(force: true)
         retrySave()

@@ -82,6 +82,7 @@ nonisolated struct RunOptions: Equatable, Sendable {
     var autoPause = false
     var kilometerAlerts = true
     var plannedWorkout: PlannedRunContext?
+    var assistant: AssistantPreferences = AssistantPreferences()
 
     var mode: RunMode {
         if plannedWorkout != nil { return .planned }

@@ -15,6 +15,11 @@ import Observation
         workoutID = workout.id; title = workout.kind.title
         goal = .duration(seconds: Double(workout.targetMinutes * 60)); requestID = UUID()
     }
+    func prepareGoal(_ suggestedGoal: RunGoal) {
+        guard suggestedGoal.isValid else { return }
+        workoutID = nil; title = nil
+        goal = suggestedGoal; requestID = UUID()
+    }
     func clear() { workoutID = nil; title = nil; goal = nil }
 }
 

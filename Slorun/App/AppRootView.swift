@@ -7,6 +7,8 @@ struct AppRootView: View {
     @State private var recovery: RunCheckpointStore
     @State private var trainingIntent = TrainingRunIntent()
     @State private var preferences: RunPreferences
+    @State private var assistant: RunAssistantCoordinator
+    @State private var dismissedRecommendations = RecommendationDismissalStore()
     private let injectedStore: RunStore?
     @State private var fallbackStorage: RunStorage?
     init(store: RunStore? = nil, weatherProvider: (any RunWeatherProvider)? = nil) {
@@ -17,6 +19,7 @@ struct AppRootView: View {
         _profile = State(initialValue: LocalProfileStore(transient: isolated))
         _recovery = State(initialValue: RunCheckpointStore(transient: isolated))
         _preferences = State(initialValue: RunPreferences(defaults: isolatedDefaults))
+        _assistant = State(initialValue: RunAssistantCoordinator())
         injectedStore = store
         // Avoid double-owning RunStorage when SlorunApp injects the production store.
         _fallbackStorage = State(initialValue: store == nil ? RunStorage(inMemory: isolated) : nil)
@@ -50,8 +53,13 @@ struct AppRootView: View {
             .environment(profile)
             .environment(recovery)
             .environment(weather)
+            .environment(assistant)
+            .environment(dismissedRecommendations)
             .environment(\.distanceFormat, DistanceFormat(unit: preferences.distanceUnit))
             .onChange(of: trainingIntent.requestID) { _, _ in selection = .run }
+            .onChange(of: preferences.assistant.voiceEnabled) { _, enabled in
+                if !enabled { assistant.cancelForDisabledVoice() }
+            }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active {
                     location.refreshAuthorization()

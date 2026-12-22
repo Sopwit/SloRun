@@ -3,6 +3,8 @@ import UIKit
 
 struct RunSessionView: View {
     @Environment(\.distanceFormat) private var format
+    @Environment(RunAssistantCoordinator.self) private var assistant: RunAssistantCoordinator?
+    @Environment(RunPreferences.self) private var preferences: RunPreferences?
     let model: RunSessionModel
     var dismissSession: () -> Void = {}
     @Environment(\.scenePhase) private var scenePhase
@@ -74,33 +76,54 @@ struct RunSessionView: View {
                 if phase == .background { model.background() }
             }
         }
-        .onAppear { statusFocused = true }
+        .onAppear {
+            statusFocused = true
+            assistant?.beginSession(model.sessionID)
+        }
+        .onChange(of: model.sessionID) { _, newSessionID in
+            assistant?.beginSession(newSessionID)
+        }
         .onChange(of: model.state) { _, state in
             statusFocused = true
-            if state == .preparing { dismissSession() }
+            if state == .preparing {
+                assistant?.endSession(model.sessionID)
+                dismissSession()
+            }
+        }
+        .onChange(of: model.feedbackEvents.count, initial: true) { _, _ in
+            while let event = model.takeNextFeedbackEvent() {
+                assistant?.handle(event, preferences: model.options.assistant, format: format)
+            }
         }
         .onChange(of: model.milestones.count, initial: true) { _, _ in
+            let voiceDistanceActive = model.options.assistant.voiceEnabled
+                && model.options.assistant.distanceInterval != .off
             while let event = model.takeNextMilestoneNotification() {
-                UINotificationFeedbackGenerator().notificationOccurred(.success)
-                if UIAccessibility.isVoiceOverRunning {
-                    UIAccessibility.post(notification: .announcement,
-                        argument: String(localized: "Kilometer \(event.id) completed"))
+                if let assistant {
+                    assistant.announceKilometerLegacy(
+                        milestone: event,
+                        hapticsEnabled: model.options.assistant.hapticsEnabled && !voiceDistanceActive,
+                        voiceEnabled: voiceDistanceActive
+                    )
+                } else {
+                    UINotificationFeedbackGenerator().notificationOccurred(.success)
+                    if UIAccessibility.isVoiceOverRunning {
+                        UIAccessibility.post(notification: .announcement,
+                            argument: String(localized: "Kilometer \(event.id) completed"))
+                    }
                 }
             }
         }
-        .onChange(of: model.goalProgress?.reached) { old, reached in
-            if old != true, reached == true, model.state == .active, UIAccessibility.isVoiceOverRunning {
-                UIAccessibility.post(notification: .announcement, argument: String(localized: "Goal reached. Recording continues."))
-            }
-        }
-        .onChange(of: model.recentlyAutoResumed) { _, resumed in
-            if resumed, UIAccessibility.isVoiceOverRunning {
-                UIAccessibility.post(notification: .announcement, argument: String(localized: "Automatically resumed"))
-            }
-        }
         .onChange(of: model.countdownStep) { _, step in
-            if UIAccessibility.isVoiceOverRunning {
+            if let assistant {
+                assistant.announceCountdown(step)
+            } else if UIAccessibility.isVoiceOverRunning {
                 UIAccessibility.post(notification: .announcement, argument: step.display)
+            }
+        }
+        .onChange(of: preferences?.assistant.voiceEnabled) { _, enabled in
+            if enabled == false {
+                assistant?.cancelForDisabledVoice()
             }
         }
     }
