@@ -1,11 +1,5 @@
 import Foundation
 
-struct DistanceSample: Identifiable {
-    let date: Date
-    let kilometers: Double
-    var id: Date { date }
-}
-
 struct ProgressPeriodPresentation {
     let start: Date
     let end: Date
@@ -15,11 +9,6 @@ struct ProgressPeriodPresentation {
     let distances: [DistanceSample]
     var totalDistance: Double { runs.reduce(0) { $0 + $1.distanceKilometers } }
     var change: Double { totalDistance - priorDistance }
-}
-
-enum ProgressPeriod: CaseIterable {
-    case week, month
-    var title: String { self == .week ? String(localized: "Week") : String(localized: "Month") }
 }
 
 enum ProgressDemoData {

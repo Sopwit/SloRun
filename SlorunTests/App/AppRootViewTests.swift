@@ -10,4 +10,12 @@ struct AppRootViewTests {
         host.loadViewIfNeeded()
         #expect(host.isViewLoaded)
     }
+
+    @Test @MainActor
+    func rootViewComposesWithInjectedInMemoryStore() throws {
+        let store = RunStore(container: try RunStore.makeContainer(inMemory: true))
+        let host = UIHostingController(rootView: AppRootView(store: store))
+        host.loadViewIfNeeded()
+        #expect(host.isViewLoaded)
+    }
 }

@@ -81,4 +81,14 @@ struct RunStatisticsTests {
         #expect(month.totalDistance == 5)
         #expect(month.distances.count == 9)
     }
+
+    @Test func productionProgressTypesRemainIndependentOfDemoFixtures() {
+        let sampleDate = date(10, 7, hour: 0)
+        let sample = DistanceSample(date: sampleDate, kilometers: 4.2)
+        #expect(sample.id == sampleDate)
+        #expect(sample == DistanceSample(date: sampleDate, kilometers: 4.2))
+        #expect(ProgressPeriod.allCases == [.week, .month])
+        #expect(!ProgressPeriod.week.title.isEmpty)
+        #expect(!ProgressPeriod.month.title.isEmpty)
+    }
 }

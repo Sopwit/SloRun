@@ -13,6 +13,10 @@ struct RunSessionView: View {
     @State private var display: Display = .metrics
     @ScaledMetric(relativeTo: .largeTitle) private var countdownSize = 112
 
+    private var shouldRefreshPeriodically: Bool {
+        scenePhase == .active && (model.state == .active || model.state == .paused)
+    }
+
     private var confirmsFinish: Binding<Bool> {
         Binding(
             get: { model.state == .finishConfirmation },
@@ -54,7 +58,8 @@ struct RunSessionView: View {
                 model.advanceCountdown()
             }
         }
-        .task {
+        .task(id: shouldRefreshPeriodically) {
+            guard shouldRefreshPeriodically else { return }
             while !Task.isCancelled {
                 model.refresh()
                 do { try await Task.sleep(for: .seconds(1)) } catch { return }

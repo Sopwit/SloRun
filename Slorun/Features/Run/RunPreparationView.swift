@@ -16,6 +16,9 @@ struct RunPreparationView: View {
     @State private var presentsSession = false
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openURL) private var openURL
+    private var shouldRefreshPeriodically: Bool {
+        scenePhase == .active && !presentsSession
+    }
 
     var body: some View {
         ScrollView {
@@ -86,8 +89,8 @@ struct RunPreparationView: View {
         .fullScreenCover(isPresented: $presentsSession) {
             RunSessionView(model: model) { presentsSession = false }.tint(SlorunTheme.accent)
         }
-        .task(id: presentsSession) {
-            guard !presentsSession else { return }
+        .task(id: shouldRefreshPeriodically) {
+            guard shouldRefreshPeriodically else { return }
             while !Task.isCancelled {
                 model.refresh()
                 do { try await Task.sleep(for: .seconds(1)) } catch { return }

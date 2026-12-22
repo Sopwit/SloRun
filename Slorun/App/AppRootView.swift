@@ -5,20 +5,23 @@ struct AppRootView: View {
     @State private var recovery: RunCheckpointStore
     @State private var trainingIntent = TrainingRunIntent()
     @State private var preferences: RunPreferences
-    @State private var storage: RunStorage
+    private let injectedStore: RunStore?
+    @State private var fallbackStorage: RunStorage?
     init(store: RunStore? = nil) {
         let isolated = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil || NSClassFromString("XCTestCase") != nil || ProcessInfo.processInfo.environment["XCODE_RUNNING_FOR_PREVIEWS"] == "1"
         let isolatedDefaults = isolated ? UserDefaults(suiteName: "slorun.isolated.\(UUID().uuidString)") ?? .standard : .standard
         _profile = State(initialValue: LocalProfileStore(transient: isolated))
         _recovery = State(initialValue: RunCheckpointStore(transient: isolated))
         _preferences = State(initialValue: RunPreferences(defaults: isolatedDefaults))
-        _storage = State(initialValue: RunStorage(store: store, inMemory: isolated || store != nil))
+        injectedStore = store
+        // Avoid double-owning RunStorage when SlorunApp injects the production store.
+        _fallbackStorage = State(initialValue: store == nil ? RunStorage(inMemory: isolated) : nil)
     }
     @Environment(\.scenePhase) private var scenePhase
     @State private var selection: AppTab = .home
 
     var body: some View {
-        if let store = storage.store {
+        if let store = injectedStore ?? fallbackStorage?.store {
             TabView(selection: $selection) {
                 NavigationStack { HomeView(openRun: { selection = .run }) }
                     .tabItem { Label(AppTab.home.title, systemImage: AppTab.home.systemImage) }
@@ -45,7 +48,7 @@ struct AppRootView: View {
             .environment(\.distanceFormat, DistanceFormat(unit: preferences.distanceUnit))
             .onChange(of: trainingIntent.requestID) { _, _ in selection = .run }
             .onChange(of: scenePhase) { _, phase in if phase == .active { store.refresh() } }
-        } else { StorageUnavailableView(retry: storage.retry) }
+        } else if let fallbackStorage { StorageUnavailableView(retry: fallbackStorage.retry) }
     }
 }
 

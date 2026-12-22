@@ -1,5 +1,16 @@
 import Foundation
 
+struct DistanceSample: Identifiable, Equatable {
+    let date: Date
+    let kilometers: Double
+    var id: Date { date }
+}
+
+enum ProgressPeriod: CaseIterable {
+    case week, month
+    var title: String { self == .week ? String(localized: "Week") : String(localized: "Month") }
+}
+
 struct RunPeriodSummary {
     let start: Date
     let end: Date
