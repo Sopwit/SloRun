@@ -6,9 +6,16 @@ struct RunSessionSnapshot {
         let id: Int
         let distanceKilometers: Double
         let durationSeconds: Int
+        var exactDurationSeconds: Double? = nil
+        var paceSecondsPerKilometer: Double? {
+            guard distanceKilometers > 0 else { return nil }
+            let duration = exactDurationSeconds ?? Double(durationSeconds)
+            let value = duration / distanceKilometers
+            return value.isFinite && value > 0 ? value : nil
+        }
         var pace: String {
-            guard distanceKilometers > 0 else { return "—" }
-            return RunSessionSnapshot.clock(Int((Double(durationSeconds) / distanceKilometers).rounded()))
+            guard let paceSecondsPerKilometer else { return "—" }
+            return RunSessionSnapshot.clock(Int(paceSecondsPerKilometer.rounded()))
         }
     }
 
@@ -54,7 +61,8 @@ struct RunSessionSnapshot {
                   heartRate: nil, splits: recorded.splits.map {
             // Domain splits retain fractional seconds; rounding happens only for display.
             Split(id: $0.number, distanceKilometers: $0.distanceMeters / 1000,
-                  durationSeconds: Int($0.durationSeconds.rounded()))
+                  durationSeconds: Int($0.durationSeconds.rounded()),
+                  exactDurationSeconds: $0.durationSeconds)
         })
         isSample = false
         recordedRun = recorded

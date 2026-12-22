@@ -114,8 +114,12 @@ import SwiftData
         // Repeated confirmation of exactly the same association is idempotent.
         if item.runID == runID { return }
         if item.runID != nil { throw Failure.duplicate }
-        if try context.fetch(FetchDescriptor<StoredWorkout>()).contains(where: { $0.runID == runID && $0.id != workoutID }) { throw Failure.duplicate }
-        guard try context.fetch(FetchDescriptor<StoredRun>()).contains(where: { $0.id == runID }) else { throw Failure.missing }
+        var duplicateQuery = FetchDescriptor<StoredWorkout>(predicate: #Predicate { $0.runID == runID && $0.id != workoutID })
+        duplicateQuery.fetchLimit = 1
+        if try context.fetch(duplicateQuery).first != nil { throw Failure.duplicate }
+        var runQuery = FetchDescriptor<StoredRun>(predicate: #Predicate { $0.id == runID })
+        runQuery.fetchLimit = 1
+        guard try context.fetch(runQuery).first != nil else { throw Failure.missing }
         item.runID = runID; item.skipped = false
         try commit()
     }

@@ -76,21 +76,3 @@ struct RunGoalStatusView: View {
         }
     }
 }
-
-extension RunGoal {
-    var title: String {
-        switch self {
-        case .open: String(localized: "Open run")
-        case .distance(let meters): String(localized: "Distance goal · \((meters / 1000).formatted()) km")
-        case .duration(let seconds): String(localized: "Duration goal · \((seconds / 60).formatted()) min")
-        }
-    }
-}
-extension RunGoalProgress {
-    var detail: String {
-        if goal.kind == "distance" {
-            return String(localized: "\((actual / 1000).formatted(.number.precision(.fractionLength(2)))) of \((target / 1000).formatted()) km")
-        }
-        return String(localized: "\(RunSessionSnapshot.clock(Int(min(actual, Double(Int.max / 2))))) of \(RunSessionSnapshot.clock(Int(target))) active time")
-    }
-}

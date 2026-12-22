@@ -1,7 +1,9 @@
 import SwiftUI
+import Charts
 
 struct RunDetailView: View {
     @Environment(\.distanceFormat) private var format
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let snapshot: RunSessionSnapshot
     var done: (() -> Void)? = nil
 
@@ -42,7 +44,7 @@ struct RunDetailView: View {
                     ForEach(snapshot.splits) { split in
                         VStack(alignment: .leading, spacing: SlorunSpacing.extraSmall) {
                             Text("Kilometer split \(split.id) · \(format.distance(meters: split.distanceKilometers * 1000))").font(.headline)
-                            Text("Time: \(RunSessionSnapshot.clock(split.durationSeconds)) • Pace: \(format.pace(secondsPerKilometer: Double(split.durationSeconds) / split.distanceKilometers)) \(format.unit.paceSymbol)")
+                            Text("Time: \(RunSessionSnapshot.clock(split.durationSeconds)) • Pace: \(format.pace(secondsPerKilometer: split.paceSecondsPerKilometer)) \(format.unit.paceSymbol)")
                                 .monospacedDigit()
                         }
                         .accessibilityElement(children: .combine)
@@ -50,7 +52,31 @@ struct RunDetailView: View {
                 }
                 section("Pace") {
                     Text("Average pace: \(format.pace(secondsPerKilometer: snapshot.actualAveragePace)) \(format.unit.paceSymbol)")
-                    Text("Pace trend visualization is not available yet.").foregroundStyle(.secondary)
+                    let paceSplits = snapshot.splits.compactMap { split -> (id: Int, minutesPerUnit: Double)? in
+                        guard let pace = split.paceSecondsPerKilometer else { return nil }
+                        return (split.id, (pace * format.unit.meters / 1000) / 60)
+                    }
+                    if paceSplits.count >= 2 {
+                        if !dynamicTypeSize.isAccessibilitySize {
+                            Chart(paceSplits, id: \.id) { item in
+                                LineMark(x: .value("Split", item.id), y: .value("Pace", item.minutesPerUnit))
+                                    .foregroundStyle(SlorunTheme.accent)
+                                    .interpolationMethod(.catmullRom)
+                                PointMark(x: .value("Split", item.id), y: .value("Pace", item.minutesPerUnit))
+                                    .foregroundStyle(SlorunTheme.accent)
+                            }
+                            .chartXAxisLabel("Split")
+                            .chartYAxisLabel(format.unit.paceSymbol)
+                            .frame(height: 180)
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel("Split pace trend chart")
+                            .accessibilityValue("Pace across \(paceSplits.count) splits in \(format.unit.paceDescription). Exact values are listed in Splits above.")
+                        } else {
+                            Text("Split paces in \(format.unit.paceSymbol) are listed in the Splits section above.").foregroundStyle(.secondary)
+                        }
+                    } else {
+                        Text("At least two completed splits are needed to show a pace trend.").foregroundStyle(.secondary)
+                    }
                 }
                 section("Heart Rate") {
                     if let heartRate = snapshot.heartRate {

@@ -90,7 +90,7 @@ struct TrainingAdherenceSection: View {
     var now: Date = .now
     var body: some View {
         Section("Plan adherence · saved-run associations") {
-            let runs = Set(store.history.map(\.id))
+            let runs = store.training.validRunIDs
             let scheduled = plan.workouts.filter { $0.kind != .rest }
             let completed = plan.completed(validRunIDs: runs, now: now)
             Text("\(completed) of \(scheduled.count) scheduled workouts linked to saved runs")

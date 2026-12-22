@@ -46,7 +46,7 @@ struct RunCompletionView: View {
                 }
                 NavigationLink {
                     if case .saved(let id) = saveState {
-                        StoredRunDetailView(id: id, done: done)
+                        StoredRunDetailView(id: id, done: { trainingIntent?.clear(); done() })
                     } else {
                         RunDetailView(snapshot: snapshot)
                     }

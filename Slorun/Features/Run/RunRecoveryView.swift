@@ -24,7 +24,7 @@ struct RunRecoveryView: View {
             Section {
                 Text("Checkpoint review only").font(.headline)
                 Text("This is an interrupted recording, not a completed saved run. Recording has stopped. No GPS or active time is added after the last checkpoint, and nothing is exported to Apple Health.")
-                Text("Continuing a terminated run or saving a partial activity is not supported in this phase. You can review the captured data or discard it, then start a separate run.")
+                Text("Continuing a terminated run or saving a partial activity is not supported. You can review the captured data or discard it, then start a separate run.")
             }
             if let checkpoint = recovery.pending {
                 Section("Captured data") {

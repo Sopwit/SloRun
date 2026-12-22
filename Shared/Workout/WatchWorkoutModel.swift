@@ -24,6 +24,13 @@ nonisolated enum WatchBackendEvent: Sendable {
     func finish()
     func elapsed(at date: Date) -> TimeInterval
     func send(_ snapshot: WatchWorkoutSnapshot) async
+    var hasUnidentifiedSession: Bool { get }
+    func clearUnidentifiedSession()
+}
+
+@MainActor extension WatchWorkoutBackend {
+    var hasUnidentifiedSession: Bool { false }
+    func clearUnidentifiedSession() {}
 }
 
 @MainActor @Observable
@@ -52,6 +59,11 @@ final class WatchWorkoutModel {
         backend.onSnapshotRequest = { [weak self] in self?.publish() }
     }
     var available: Bool { backend.available }
+    var hasUnidentifiedSession: Bool { backend.hasUnidentifiedSession }
+    func clearUnidentifiedSession() {
+        backend.clearUnidentifiedSession()
+        acknowledgeCompletion()
+    }
     func recover() async {
         guard phase == .recovering, !recovering else { return }
         recovering = true

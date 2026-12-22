@@ -4,13 +4,15 @@ struct AppRootView: View {
     @State private var profile: LocalProfileStore
     @State private var recovery: RunCheckpointStore
     @State private var trainingIntent = TrainingRunIntent()
-    @State private var preferences = RunPreferences()
+    @State private var preferences: RunPreferences
     @State private var storage: RunStorage
     init(store: RunStore? = nil) {
         let isolated = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil || NSClassFromString("XCTestCase") != nil || ProcessInfo.processInfo.environment["XCODE_RUNNING_FOR_PREVIEWS"] == "1"
+        let isolatedDefaults = isolated ? UserDefaults(suiteName: "slorun.isolated.\(UUID().uuidString)") ?? .standard : .standard
         _profile = State(initialValue: LocalProfileStore(transient: isolated))
         _recovery = State(initialValue: RunCheckpointStore(transient: isolated))
-        _storage = State(initialValue: RunStorage(store: store, inMemory: true))
+        _preferences = State(initialValue: RunPreferences(defaults: isolatedDefaults))
+        _storage = State(initialValue: RunStorage(store: store, inMemory: isolated || store != nil))
     }
     @Environment(\.scenePhase) private var scenePhase
     @State private var selection: AppTab = .home

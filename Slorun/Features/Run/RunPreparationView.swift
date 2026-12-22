@@ -86,7 +86,8 @@ struct RunPreparationView: View {
         .fullScreenCover(isPresented: $presentsSession) {
             RunSessionView(model: model) { presentsSession = false }.tint(SlorunTheme.accent)
         }
-        .task {
+        .task(id: presentsSession) {
+            guard !presentsSession else { return }
             while !Task.isCancelled {
                 model.refresh()
                 do { try await Task.sleep(for: .seconds(1)) } catch { return }

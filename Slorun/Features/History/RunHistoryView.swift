@@ -21,15 +21,18 @@ struct RunHistoryView: View {
 struct RunStoreNotice: View {
     @Environment(RunStore.self) private var store
     var body: some View {
-        if let message = store.historyError {
+        if store.historyError != nil || store.invalidSummaryCount > 0 {
             VStack(alignment: .leading, spacing: SlorunSpacing.small) {
-                Text(message).foregroundStyle(.secondary)
-                Button("Retry History") { store.refresh() }.buttonStyle(.bordered)
+                if let message = store.historyError {
+                    SlorunFeedback(title: "History unavailable", message: message, kind: .error)
+                    Button("Retry History") { store.refresh() }.buttonStyle(.bordered)
+                }
+                if store.invalidSummaryCount > 0 {
+                    SlorunFeedback(title: "Some runs unavailable",
+                                   message: "Some saved runs contain unreadable summary data and cannot be shown. Your stored data has not been deleted.",
+                                   kind: .information)
+                }
             }
-        }
-        if store.invalidSummaryCount > 0 {
-            Text("Some saved runs contain unreadable summary data and cannot be shown. Your stored data has not been deleted.")
-                .foregroundStyle(.secondary)
         }
     }
 }

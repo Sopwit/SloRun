@@ -11,6 +11,12 @@ struct HealthSettingsView: View {
                 Text("No heart rate or calories are requested. Slorun does not import workouts from Apple Health.")
                 if health.configuring { SwiftUI.ProgressView("Requesting authorization…") }
                 else if health.availability != .unavailable {
+                    if health.exportsNewRuns {
+                        Toggle("Automatically export new runs", isOn: Binding(
+                            get: { health.autoExportEnabled },
+                            set: { health.autoExportEnabled = $0 }
+                        ))
+                    }
                     Button(health.exportsNewRuns ? "Review Apple Health Access" : "Connect Apple Health") {
                         Task { await health.configure() }
                     }

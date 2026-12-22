@@ -138,7 +138,8 @@ final class RunStore: RunSaving {
 
     func delete(_ id: UUID) throws {
         guard let stored = try row(id) else { throw StoreError.missingRun }
-        for workout in try context.fetch(FetchDescriptor<StoredWorkout>()) where workout.runID == id { workout.runID = nil }
+        let linkedWorkouts = try context.fetch(FetchDescriptor<StoredWorkout>(predicate: #Predicate { $0.runID == id }))
+        for workout in linkedWorkouts { workout.runID = nil }
         context.delete(stored) // Cascades to the one content model, including both payloads.
         do { try context.save() }
         catch { context.rollback(); throw error }

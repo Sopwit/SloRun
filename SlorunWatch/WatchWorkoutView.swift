@@ -87,9 +87,14 @@ struct WatchWorkoutView: View {
             Button("Done") { model.acknowledgeCompletion() }
         case .failed:
             Label("Workout not confirmed", systemImage: "exclamationmark.triangle").font(.headline)
-            Text("Check Apple Health before starting another workout. Slorun cannot confirm this recording or save. It is not in Slorun history.")
-            Text("A failed or interrupted save is not automatically repeated, to avoid duplicates.").foregroundStyle(.secondary)
-            Button("Acknowledge") { model.acknowledgeCompletion() }
+            if model.hasUnidentifiedSession {
+                Text("An active Watch workout was found, but Slorun could not verify its session ID. End it only after checking Apple Health.")
+                Button("End Unverified Session", role: .destructive) { model.clearUnidentifiedSession() }
+            } else {
+                Text("Check Apple Health before starting another workout. Slorun cannot confirm this recording or save. It is not in Slorun history.")
+                Text("A failed or interrupted save is not automatically repeated, to avoid duplicates.").foregroundStyle(.secondary)
+                Button("Acknowledge") { model.acknowledgeCompletion() }
+            }
         }
     }
     private var metrics: some View {

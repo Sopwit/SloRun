@@ -22,6 +22,8 @@ final class WatchWorkoutService: NSObject, WatchWorkoutBackend {
     private var startingMirroring = false
     private var initialized = false
     private var finalDuration: TimeInterval?
+    private var lastPersistedAt: Date = .distantPast
+    private(set) var hasUnidentifiedSession = false
     var available: Bool { HKHealthStore.isHealthDataAvailable() }
 
     init(defaults: UserDefaults = .standard) {
@@ -48,6 +50,7 @@ final class WatchWorkoutService: NSObject, WatchWorkoutBackend {
                 guard let recoveredID = (live.metadata["SlorunSessionID"] as? String).flatMap(UUID.init(uuidString:)) ?? receipt?.sessionID else {
                     session = recovered; builder = live
                     recovered.delegate = self
+                    hasUnidentifiedSession = true
                     onEvent?(.failed)
                     return
                 }
@@ -168,6 +171,14 @@ final class WatchWorkoutService: NSObject, WatchWorkoutBackend {
         guard let session else { return }
         Task { await startMirroring(session) }
     }
+    func clearUnidentifiedSession() {
+        guard hasUnidentifiedSession, let session else { return }
+        session.end()
+        self.session = nil
+        builder = nil
+        hasUnidentifiedSession = false
+        finishing = false
+    }
     func pause() {
         if session?.state == .running { session?.pause() }
         else if session?.state == .paused { onEvent?(.paused) }
@@ -191,7 +202,16 @@ final class WatchWorkoutService: NSObject, WatchWorkoutBackend {
             guard snapshot.revision > receipt.revision else { return }
             if receipt.phase == .completed && snapshot.phase != .completed { return }
         }
-        persist(snapshot)
+        // Only write to UserDefaults on meaningful state changes or every 30s; HR values are redacted anyway.
+        let stateChanged = receipt == nil
+            || receipt?.sessionID != snapshot.sessionID
+            || receipt?.phase != snapshot.phase
+            || receipt?.startedAt != snapshot.startedAt
+            || receipt?.healthWorkoutID != snapshot.healthWorkoutID
+        if stateChanged || snapshot.generatedAt.timeIntervalSince(lastPersistedAt) >= 30 {
+            persist(snapshot)
+            lastPersistedAt = snapshot.generatedAt
+        }
         guard mirroring, let session, session.state != .ended else { return }
         // Coalesce callbacks while transport awaits; one tiny snapshot instead of an unbounded queue.
         queuedSnapshot = snapshot

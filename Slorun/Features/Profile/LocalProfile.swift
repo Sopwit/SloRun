@@ -16,9 +16,9 @@ nonisolated struct LocalProfile: Codable, Equatable, Sendable {
             case .unavailable: "Local profile could not be read. Retry before replacing its data." }
         }
     }
-    static let maximumPhotoInput = 10 * 1024 * 1024
-    static let maximumPhotoBytes = 400 * 1024
-    static let maximumFileBytes = 600 * 1024
+    nonisolated static let maximumPhotoInput = 10 * 1024 * 1024
+    nonisolated static let maximumPhotoBytes = 400 * 1024
+    nonisolated static let maximumFileBytes = 600 * 1024
     private(set) var profile: LocalProfile?
     private(set) var issue: String?
     @ObservationIgnored private let url: URL?
@@ -51,7 +51,7 @@ nonisolated struct LocalProfile: Codable, Equatable, Sendable {
         profile = value; issue = nil
     }
     /// Downsample before decoding pixels; re-encoding strips input EXIF/location metadata.
-    static func preparePhoto(_ data: Data) throws -> Data {
+    nonisolated static func preparePhoto(_ data: Data) throws -> Data {
         guard data.count <= maximumPhotoInput,
               let source = CGImageSourceCreateWithData(data as CFData, nil),
               let thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, [
@@ -62,12 +62,18 @@ nonisolated struct LocalProfile: Codable, Equatable, Sendable {
               let jpeg = UIImage(cgImage: thumbnail).jpegData(compressionQuality: 0.75), validStoredPhoto(jpeg) else { throw Failure.invalid }
         return jpeg
     }
+    nonisolated static func preparePhotoInBackground(_ data: Data) async throws -> Data {
+        try await Task.detached(priority: .userInitiated) {
+            try Task.checkCancellation()
+            return try preparePhoto(data)
+        }.value
+    }
     private func normalizedName(_ name: String) throws -> String? {
         let result = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard result.count <= 60, !result.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) }) else { throw Failure.invalid }
         return result.isEmpty ? nil : result
     }
-    private static func validStoredPhoto(_ data: Data) -> Bool {
+    nonisolated private static func validStoredPhoto(_ data: Data) -> Bool {
         guard data.count <= maximumPhotoBytes, let source = CGImageSourceCreateWithData(data as CFData, nil),
               CGImageSourceGetType(source) as String? == "public.jpeg",
               let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],

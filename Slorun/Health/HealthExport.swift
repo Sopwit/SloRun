@@ -52,6 +52,15 @@ final class HealthExportController {
     @ObservationIgnored private let adapter: any HealthExporting
     @ObservationIgnored private let defaults: UserDefaults
     private var configured: Bool { defaults.bool(forKey: "healthExportConfigured") }
+    var autoExportEnabled: Bool {
+        get {
+            guard configured else { return false }
+            return defaults.object(forKey: "healthAutoExportEnabled") as? Bool ?? true
+        }
+        set {
+            defaults.set(newValue, forKey: "healthAutoExportEnabled")
+        }
+    }
 
     init(adapter: (any HealthExporting)? = nil, defaults: UserDefaults = .standard) {
         let adapter = adapter ?? HealthKitAdapter()
@@ -79,7 +88,7 @@ final class HealthExportController {
         }
     }
     func export(_ id: UUID, store: RunStore, automatic: Bool = false) async {
-        guard !exporting.contains(id), !automatic || configured else { return }
+        guard !exporting.contains(id), !automatic || autoExportEnabled else { return }
         exporting.insert(id)
         messages[id] = nil
         defer { exporting.remove(id); refresh() }

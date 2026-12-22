@@ -90,7 +90,7 @@ struct ProfileEditorView: View {
                     .textContentType(.nickname).textInputAutocapitalization(.words)
                     .focused($nameFocused).submitLabel(.done).onSubmit { nameFocused = false }
                     .accessibilityHint("At most 60 characters. Stored only on this iPhone.")
-                Text("\(name.count) of 60 characters").font(.caption)
+                Text("\(name.trimmingCharacters(in: .whitespacesAndNewlines).count) of 60 characters").font(.caption)
                 ProfilePortrait(data: photo)
                 PhotosPicker(selection: $selectedPhoto, matching: .images, photoLibrary: .shared()) {
                     Label("Choose Photo", systemImage: "photo") .frame(minHeight: 44)
@@ -108,7 +108,7 @@ struct ProfileEditorView: View {
                 Button("Save") {
                     do { try profile.save(name: name, photo: photo); dismiss() }
                     catch { self.error = error.localizedDescription }
-                }.disabled(loadingPhoto || name.count > 60)
+                }.disabled(loadingPhoto || name.trimmingCharacters(in: .whitespacesAndNewlines).count > 60)
             }
             ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("Done") { nameFocused = false } }
         }
@@ -119,7 +119,9 @@ struct ProfileEditorView: View {
             defer { loadingPhoto = false }
             do {
                 guard let data = try await selectedPhoto.loadTransferable(type: Data.self), !Task.isCancelled else { return }
-                photo = try LocalProfileStore.preparePhoto(data); error = nil
+                let prepared = try await LocalProfileStore.preparePhotoInBackground(data)
+                guard !Task.isCancelled else { return }
+                photo = prepared; error = nil
             } catch { self.error = "Photo could not be prepared. Choose an image up to 10 MB or continue without a photo." }
         }
     }
