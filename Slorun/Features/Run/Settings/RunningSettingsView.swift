@@ -8,10 +8,12 @@ struct RunningSettingsView: View {
             Section {
                 Toggle("Auto-pause", isOn: $preferences.autoPause)
                 Text("Pause after sustained stillness with good GPS. Steady movement can resume the run; Resume always works manually. Slow movement or noisy GPS may delay detection.")
-                    .foregroundStyle(.secondary)
+                    .font(SlorunTypography.supporting).foregroundStyle(.secondary)
+            }
+            Section {
                 Toggle("Kilometer notifications", isOn: $preferences.kilometerAlerts)
                 Text("A brief on-screen notice, haptic when available, and VoiceOver announcement after each completed kilometer. These remain kilometer events when display units are miles. No audio coaching.")
-                    .foregroundStyle(.secondary)
+                    .font(SlorunTypography.supporting).foregroundStyle(.secondary)
             } footer: { Text("Changes apply to the next run. Auto-pause is off by default.") }
             Section("Default goal") { RunGoalEditor(goal: $preferences.defaultGoal) }
             Section("GPS & battery") {

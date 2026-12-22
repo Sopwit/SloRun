@@ -29,18 +29,18 @@ struct RunCompletionView: View {
                             }
                         }
                     case .saving:
-                        SwiftUI.ProgressView("Saving run…")
+                        SlorunFeedback(title: "Saving run…", message: "Writing this run to local history.", kind: .loading)
                     case .failed(let message):
-                        Text("Save failed").font(.headline)
-                        Text(message).foregroundStyle(.secondary)
-                        Button("Retry Save", action: retrySave).buttonStyle(.borderedProminent)
+                        SlorunFeedback(title: "Save failed", message: message, kind: .error)
+                        Button("Retry Save", action: retrySave).buttonStyle(SlorunPrimaryButtonStyle())
                     case .notSaved:
                         Text("Run not saved yet").foregroundStyle(.secondary)
                     }
                 }
+                SlorunSectionHeading("Run summary")
                 RunMetricView(title: "Distance", value: format.number(meters: snapshot.distanceKilometers * 1000), unit: LocalizedStringKey(format.unit.title.lowercased()), prominent: true)
                 RunMetricView(title: "Average Pace", value: format.pace(secondsPerKilometer: snapshot.actualAveragePace), unit: LocalizedStringKey(format.unit.paceDescription))
-                RunMetricView(title: "Time", value: snapshot.elapsedTime, unit: "minutes and seconds")
+                RunMetricView(title: "Time", value: snapshot.elapsedTime, unit: RunMetricView.elapsedUnit(seconds: snapshot.elapsedSeconds))
                 if !snapshot.isSample {
                     RunGoalStatusView(goal: snapshot.goal, progress: snapshot.goalProgress, issue: snapshot.goalIssue)
                 }
@@ -51,16 +51,14 @@ struct RunCompletionView: View {
                         RunDetailView(snapshot: snapshot)
                     }
                 } label: { Text("View Details") }
+                .buttonStyle(SlorunSecondaryButtonStyle(fullWidth: true))
+                Button("Done") { trainingIntent?.clear(); done() }
                 .buttonStyle(SlorunPrimaryButtonStyle())
-                Button(action: { trainingIntent?.clear(); done() }) {
-                    Text("Done").font(.headline)
-                        .frame(maxWidth: .infinity, minHeight: 64)
-                }
-                .buttonStyle(.bordered)
                 .disabled(!snapshot.isSample && snapshot.storedID == nil)
             }
-            .padding(SlorunSpacing.large)
+            .slorunReadingColumn(inset: SlorunSpacing.large)
         }
+        .background(SlorunTheme.background)
         .onAppear { titleFocused = true }
     }
 }

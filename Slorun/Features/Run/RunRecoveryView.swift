@@ -4,12 +4,13 @@ struct RunRecoveryNotice: View {
     @Environment(RunCheckpointStore.self) private var recovery: RunCheckpointStore?
     var body: some View {
         if let recovery, recovery.blocksNewRun {
-            VStack(alignment: .leading, spacing: SlorunSpacing.small) {
-                Label("Interrupted recording", systemImage: "exclamationmark.circle").font(.headline)
-                Text("Review or discard the checkpoint before starting another iPhone run.")
-                NavigationLink("Review Interrupted Run") { RunRecoveryView() }.frame(minHeight: 44)
+            SlorunCard {
+                SlorunFeedback(title: "Interrupted recording",
+                               message: "Review or discard the checkpoint before starting another iPhone run.",
+                               kind: .warning)
+                NavigationLink("Review Interrupted Run") { RunRecoveryView() }
+                    .buttonStyle(SlorunSecondaryButtonStyle())
             }
-            .padding(SlorunSpacing.standard).background(SlorunTheme.surface, in: RoundedRectangle(cornerRadius: SlorunRadius.compact))
         }
     }
 }
@@ -21,8 +22,7 @@ struct RunRecoveryView: View {
     @State private var error: String?
     var body: some View {
         List {
-            Section {
-                Text("Checkpoint review only").font(.headline)
+            Section("Checkpoint review only") {
                 Text("This is an interrupted recording, not a completed saved run. Recording has stopped. No GPS or active time is added after the last checkpoint, and nothing is exported to Apple Health.")
                 Text("Continuing a terminated run or saving a partial activity is not supported. You can review the captured data or discard it, then start a separate run.")
             }
@@ -49,8 +49,15 @@ struct RunRecoveryView: View {
                     }
                 }
             }
-            if let issue = recovery.issue { Section { Text(issue); Button("Retry Checkpoint") { recovery.reload() } } }
-            if let error { Section { Text(error) } }
+            if let issue = recovery.issue {
+                Section {
+                    SlorunFeedback(title: "Checkpoint needs attention", message: issue, kind: .warning)
+                    Button("Retry Checkpoint") { recovery.reload() }
+                }
+            }
+            if let error {
+                Section { SlorunFeedback(title: "Could not discard checkpoint", message: error, kind: .error) }
+            }
             if recovery.blocksNewRun {
                 Section { Button("Discard Checkpoint", role: .destructive) { confirmsDiscard = true }.frame(minHeight: 44) }
             } else { Section { Text("No interrupted recording remains. Completed history is unchanged.") } }

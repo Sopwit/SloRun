@@ -11,7 +11,8 @@ struct ProfileView: View {
         List {
             Section("Local profile") {
                 if let issue = profile.issue {
-                    SlorunFeedback(title: "Profile unavailable", message: issue, kind: .error); Button("Retry Profile") { profile.reload() }
+                    SlorunFeedback(title: "Profile unavailable", message: issue, kind: .error)
+                    Button("Retry Profile") { profile.reload() }
                 } else if let value = profile.profile {
                     ProfilePortrait(data: value.photoJPEG)
                     Text(value.displayName ?? String(localized: "Your local profile")).font(.headline)
@@ -21,13 +22,16 @@ struct ProfileView: View {
                     Button("Create Profile") { editing = true }
                 }
             }
-            Section("Preferences") {
+            Section {
                 Picker("Distance units", selection: $preferences.distanceUnit) {
                     ForEach(DistanceUnit.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
                 NavigationLink("Running Settings") { RunningSettingsView() }
-                Text("Display units only. Stored meters, duration goals and kilometer splits stay unchanged.").font(.footnote)
                 LabeledContent("Appearance", value: "Follows system")
+            } header: {
+                Text("Preferences")
+            } footer: {
+                Text("Distance units change how distance and pace are displayed.")
             }
             Section("Connections") {
                 NavigationLink("Apple Watch") { WatchCompanionView(receiver: .shared) }
@@ -50,7 +54,7 @@ struct ProfileView: View {
                 }
                 NavigationLink("About Slorun") {
                     List { Section {
-                        Text("Slorun").font(.title.weight(.bold))
+                        SlorunSectionHeading("Slorun")
                         Text("Minimal while running. Detailed after running.")
                         Text("Native iPhone GPS recording, local history and suggested training schedules. No account required.")
                         if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String { LabeledContent("Version", value: version) }
@@ -93,7 +97,7 @@ struct ProfileEditorView: View {
                 Text("\(name.trimmingCharacters(in: .whitespacesAndNewlines).count) of 60 characters").font(.caption)
                 ProfilePortrait(data: photo)
                 PhotosPicker(selection: $selectedPhoto, matching: .images, photoLibrary: .shared()) {
-                    Label("Choose Photo", systemImage: "photo") .frame(minHeight: 44)
+                    Label("Choose Photo", systemImage: "photo").frame(minHeight: SlorunLayout.minimumTarget)
                 }.disabled(loadingPhoto)
                 if loadingPhoto { SlorunFeedback(title: "Preparing photo…", message: "Your selected image is being resized.", kind: .loading) }
                 if photo != nil { Button("Remove Photo", role: .destructive) { photo = nil; selectedPhoto = nil }.frame(minHeight: 44) }

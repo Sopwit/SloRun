@@ -10,7 +10,8 @@ enum SlorunSpacing {
 }
 
 /// Reading width, not a device-specific breakpoint.
-enum SlorunLayout {
+nonisolated enum SlorunLayout {
     static let readingWidth: CGFloat = 680
     static let minimumTarget: CGFloat = 44
+    static let runControlTarget: CGFloat = 64
 }

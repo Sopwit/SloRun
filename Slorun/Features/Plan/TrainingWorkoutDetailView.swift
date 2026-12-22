@@ -41,8 +41,13 @@ struct TrainingWorkoutDetailView: View {
                         }
                     }
                 }
-            } else { Text("Workout unavailable. Return to Plan and retry.") }
-            if let error { Section { Text(error) } }
+            } else {
+                ContentUnavailableView("Workout unavailable", systemImage: "calendar.badge.exclamationmark",
+                                       description: Text("Return to Plan and retry."))
+            }
+            if let error {
+                Section { SlorunFeedback(title: "Could not update workout", message: error, kind: .error) }
+            }
         }
         .navigationTitle("Workout")
         .onAppear { now = .now }
@@ -72,7 +77,7 @@ struct WorkoutRunPicker: View {
                     Button { candidate = run.id; confirm = true } label: { RunSummaryRow(run: run.snapshot).foregroundStyle(.primary).accessibilityHint("Selects this saved run for association confirmation.") }
                 }
             }
-            if let error { Text(error) }
+            if let error { SlorunFeedback(title: "Could not associate run", message: error, kind: .error) }
         }
         .navigationTitle("Associate Run")
         .confirmationDialog("Associate this actual saved run with the scheduled workout?", isPresented: $confirm, titleVisibility: .visible) {
@@ -108,8 +113,7 @@ struct TrainingAdherenceSection: View {
 struct TrainingHomeCard: View {
     @Environment(RunStore.self) private var store
     var body: some View {
-        VStack(alignment: .leading, spacing: SlorunSpacing.standard) {
-            Text("Training plan").font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
+        SlorunSection("Training plan") {
             if let plan = store.training.active {
                 TrainingPlanSummary(plan: plan)
                 if let next = plan.next(validRunIDs: store.training.validRunIDs, now: .now) {
@@ -121,7 +125,9 @@ struct TrainingHomeCard: View {
                 Text("No active training plan. Your saved runs still count toward activity statistics.")
                 NavigationLink("Create or Resume Plan") { PlanView() }
             }
-            if let error = store.training.error { Text(error).foregroundStyle(.secondary) }
+            if let error = store.training.error {
+                SlorunFeedback(title: "Plans unavailable", message: error, kind: .error)
+            }
         }
     }
 }

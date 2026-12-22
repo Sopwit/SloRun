@@ -16,6 +16,34 @@ struct SlorunSectionHeading: View {
     }
 }
 
+extension View {
+    /// Centers padded content inside a scrolling screen without changing native list margins.
+    func slorunReadingColumn(inset: CGFloat = SlorunSpacing.standard) -> some View {
+        frame(maxWidth: SlorunLayout.readingWidth, alignment: .leading)
+            .padding(inset)
+            .frame(maxWidth: .infinity)
+    }
+}
+
+struct SlorunSection<Content: View>: View {
+    let title: LocalizedStringKey
+    @ViewBuilder var content: Content
+
+    init(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.content = content()
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: SlorunSpacing.standard) {
+            Divider()
+            SlorunSectionHeading(title)
+            content
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
 struct SlorunCard<Content: View>: View {
     @ViewBuilder var content: Content
     var body: some View {
@@ -32,19 +60,20 @@ struct SlorunCard<Content: View>: View {
 }
 
 enum SlorunFeedbackKind {
-    case information, loading, success, error
+    case information, loading, success, warning, error
     var symbol: String {
         switch self {
         case .information: "info.circle"
         case .loading: "clock"
         case .success: "checkmark.circle"
-        case .error: "exclamationmark.triangle"
+        case .warning, .error: "exclamationmark.triangle"
         }
     }
     var color: Color {
         switch self {
         case .information, .loading: SlorunTheme.accent
         case .success: SlorunTheme.success
+        case .warning: SlorunTheme.warning
         case .error: SlorunTheme.error
         }
     }
@@ -70,15 +99,17 @@ struct SlorunFeedback: View {
 }
 
 struct SlorunSecondaryButtonStyle: ButtonStyle {
+    var fullWidth = false
+    var minimumHeight = SlorunLayout.minimumTarget
     @Environment(\.isEnabled) private var isEnabled
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.font(SlorunTypography.action)
             .padding(.horizontal, SlorunSpacing.standard)
             .padding(.vertical, SlorunSpacing.medium)
-            .frame(minHeight: 44)
+            .frame(maxWidth: fullWidth ? .infinity : nil, minHeight: minimumHeight)
             .foregroundStyle(SlorunTheme.accent)
             .background(SlorunTheme.surface, in: RoundedRectangle(cornerRadius: SlorunRadius.compact))
-            .overlay { RoundedRectangle(cornerRadius: SlorunRadius.compact).strokeBorder(SlorunTheme.border) }
+            .overlay { RoundedRectangle(cornerRadius: SlorunRadius.compact).strokeBorder(SlorunTheme.border).allowsHitTesting(false) }
             .opacity(isEnabled ? (configuration.isPressed ? 0.75 : 1) : 0.5)
     }
 }
@@ -89,8 +120,8 @@ struct SlorunTextInput: View {
     @Binding var text: String
     var body: some View {
         VStack(alignment: .leading, spacing: SlorunSpacing.small) {
-            Text(title).font(.subheadline).foregroundStyle(.secondary)
-            TextField(title, text: $text).frame(minHeight: 44)
+            Text(title).font(SlorunTypography.supporting).foregroundStyle(.secondary).accessibilityHidden(true)
+            TextField(title, text: $text).frame(minHeight: SlorunLayout.minimumTarget)
         }
     }
 }

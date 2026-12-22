@@ -2,7 +2,8 @@
 
 ## Identity
 
-Slorun is calm before a run, legible during it, and informative afterward. Retain the
+Minimal while running. Detailed after running. Slorun is calm before a run, legible
+during it, and informative afterward. Retain the
 established ink blue (#244A73 light / #8DB4DC dark), rounded hero numerals and generous
 breathing room. Use real activity, never invented streaks, people or achievements.
 Native tab bars, navigation stacks, lists, forms, pickers and dialogs are part of the
@@ -20,13 +21,16 @@ identity and preserve familiar iOS interaction, keyboard and accessibility behav
 - `SlorunCard`: flexible vertical content, semantic surface and separator outline. No
   fixed height, shadow or interactive nesting. Navigation belongs to its enclosing link.
 - `SlorunSectionHeading`: consistent typography and VoiceOver heading trait.
+  Use `SlorunSection` for a divided group in a scroll view and native `Section` in lists
+  and forms. Apply `slorunReadingColumn` to center and pad long-form scroll content.
 - `SlorunPrimaryButtonStyle`: full-width primary action, minimum 64-point height; supports
-  disabled and pressed states. Use one primary commitment per workflow.
+  disabled and pressed states. Use one primary action for the current state.
 - `SlorunSecondaryButtonStyle`: bordered surface, minimum 44-point target, pressed and
-  disabled feedback. Native destructive controls retain their destructive role.
+  disabled feedback. Full-width recording controls use the shared 64-point minimum.
+  Native destructive controls retain their destructive role.
 - `SlorunTextInput`: persistent label and native text field; feature owns validation,
   keyboard, focus, submission and storage. Do not truncate or normalize domain values here.
-- `SlorunFeedback`: information/loading/success/error with text and symbol or spinner.
+- `SlorunFeedback`: information/loading/success/warning/error with text and symbol or spinner.
   Feature owns retries and error lifetime. Empty screens use native ContentUnavailableView
   with an explanation and a nearby real next action. Never show success before persistence.
 
@@ -58,11 +62,16 @@ building any of these. No placeholder tabs, fake counts or speculative models ar
 ## Previews and acceptance
 
 SlorunComponents.swift includes light, dark, accessibility5 galleries and
-large active-metric previews; fixtures are preview-only. Existing feature previews remain.
+large active-metric previews. Named demo data feeds previews and fixture tests; its
+source files are members of the app target. Existing feature previews remain.
 Review on a narrow iPhone, both appearances, all Dynamic Type sizes, increased contrast,
 VoiceOver, keyboard/Switch Control and Reduce Motion. Exercise empty history, GPS blocked,
 photo loading/error, save failure/retry and plan creation/cancel. Compile success does not
 establish physical-device usability; see UI_UX_AUDIT.md for this delivery's evidence.
 
 `SlorunLayout` centralizes the 680-point reading width and minimum 44-point touch target.
-The active recording view deliberately keeps its existing full-screen layout.
+Active recording uses the full screen with bottom safe-area controls. Elapsed time and
+distance share a row at standard text sizes and stack at accessibility sizes. Current
+pace has the strongest numerical hierarchy and average pace uses the tracker’s current
+metrics. Display updates use monospaced digits. The live map retains its text summary.
+See SLR_A001_VALIDATION.md for the iPhone 13 validation checklist and branding inventory.

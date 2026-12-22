@@ -5,11 +5,14 @@ struct HealthSettingsView: View {
     @Environment(\.scenePhase) private var scenePhase
     var body: some View {
         List {
-            Section("Apple Health") {
+            Section("Export saved runs") {
                 Text(status).font(.headline)
                 Text("After you connect, newly completed runs are saved to Slorun first, then exported with distance and recorded route. Existing runs are added only when you choose Add to Apple Health.")
                 Text("No heart rate or calories are requested. Slorun does not import workouts from Apple Health.")
-                if health.configuring { SwiftUI.ProgressView("Requesting authorization…") }
+                if health.configuring {
+                    SlorunFeedback(title: "Requesting authorization…",
+                                   message: "Respond to the Apple Health permission prompt.", kind: .loading)
+                }
                 else if health.availability != .unavailable {
                     if health.exportsNewRuns {
                         Toggle("Automatically export new runs", isOn: Binding(
@@ -58,7 +61,7 @@ struct HealthRunStatusView: View {
                     if store.health.exportsNewRuns {
                         Button(state == .notConfigured ? "Add to Apple Health" : "Retry Apple Health Export") {
                             Task { await store.health.export(id, store: store) }
-                        }.buttonStyle(.bordered)
+                        }.buttonStyle(SlorunSecondaryButtonStyle())
                     } else {
                         NavigationLink("Connect Apple Health") { HealthSettingsView(health: store.health) }
                     }

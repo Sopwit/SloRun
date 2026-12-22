@@ -25,12 +25,12 @@ struct RunStoreNotice: View {
             VStack(alignment: .leading, spacing: SlorunSpacing.small) {
                 if let message = store.historyError {
                     SlorunFeedback(title: "History unavailable", message: message, kind: .error)
-                    Button("Retry History") { store.refresh() }.buttonStyle(.bordered)
+                    Button("Retry History") { store.refresh() }.buttonStyle(SlorunSecondaryButtonStyle())
                 }
                 if store.invalidSummaryCount > 0 {
                     SlorunFeedback(title: "Some runs unavailable",
                                    message: "Some saved runs contain unreadable summary data and cannot be shown. Your stored data has not been deleted.",
-                                   kind: .information)
+                                   kind: .warning)
                 }
             }
         }
@@ -55,9 +55,12 @@ struct StoredRunDetailView: View {
                 ContentUnavailableView {
                     Label("Run unavailable", systemImage: "exclamationmark.circle")
                 } description: { Text(loadError) } actions: {
-                    Button("Retry", action: load).buttonStyle(.bordered)
+                    Button("Retry", action: load).buttonStyle(SlorunSecondaryButtonStyle())
                 }
-            } else { SwiftUI.ProgressView("Loading run…") }
+            } else {
+                SwiftUI.ProgressView("Loading run…")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
         }
         .task(id: id) { load() }
         .toolbar {

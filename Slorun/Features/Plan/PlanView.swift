@@ -101,7 +101,9 @@ struct CreateTrainingPlanView: View {
                 Text("Suggested structure, not medically personalized training. Experience does not establish fitness. Run comfortably, shorten or skip sessions when needed. A 5K/10K goal does not guarantee that distance or an outcome.")
                     .foregroundStyle(.secondary)
             }
-            if let error { Section { Text(error).foregroundStyle(.red) } }
+            if let error {
+                Section { SlorunFeedback(title: "Could not save plan", message: error, kind: .error) }
+            }
         }
         .navigationTitle(review ? "Review Plan" : "Create Plan")
         .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
@@ -129,7 +131,7 @@ struct TrainingPlanDetailView: View {
         List {
             if let plan {
                 Section { TrainingPlanSummary(plan: plan, now: now)
-                    Text("\(plan.configuration.experience.title) · Generator v1 · \(plan.configuration.timeZoneID)")
+                    Text("\(plan.configuration.experience.title) · \(plan.configuration.timeZoneID)")
                     Text("Suggested durations, including 5K/10K plans, do not guarantee those distances. Linked means a saved run is associated, not that its target was achieved. Missed sessions do not move future dates.").foregroundStyle(.secondary)
                 }
                 Section("Plan lifecycle") {
@@ -152,7 +154,9 @@ struct TrainingPlanDetailView: View {
                 }
                 TrainingAdherenceSection(plan: plan, now: now)
             } else { ContentUnavailableView("Plan unavailable", systemImage: "calendar.badge.exclamationmark", description: Text("Retry from Plan. Stored data has not been removed.")) }
-            if let error { Section { Text(error) } }
+            if let error {
+                Section { SlorunFeedback(title: "Could not update plan", message: error, kind: .error) }
+            }
         }
         .navigationTitle("Training Plan")
         .sheet(isPresented: $editing) {
@@ -177,13 +181,27 @@ struct TrainingWorkoutRow: View {
             Text(plan.configuration.date(dayOffset: workout.dayOffset), format: plan.configuration.scheduleDateFormat)
             Text(workout.kind.title).font(.headline)
             if workout.targetMinutes > 0 { Text("Suggested: \(workout.targetMinutes) min") }
-            Text(workout.status(configuration: plan.configuration, validRunIDs: store.training.validRunIDs, now: now).presentationTitle).foregroundStyle(.secondary)
+            let status = workout.status(configuration: plan.configuration, validRunIDs: store.training.validRunIDs, now: now)
+            Label(status.presentationTitle, systemImage: status.presentationSymbol)
+                .font(SlorunTypography.supporting)
+                .foregroundStyle(.secondary)
         }
         .accessibilityElement(children: .combine)
     }
 }
 
 extension TrainingWorkoutStatus {
+    var presentationSymbol: String {
+        switch self {
+        case .upcoming: "calendar"
+        case .today: "figure.run"
+        case .completed: "checkmark.circle"
+        case .missed: "clock"
+        case .skipped: "forward.end"
+        case .rest: "moon"
+        }
+    }
+
     var presentationTitle: String {
         self == .completed ? String(localized: "Completed · saved run linked") : rawValue
     }

@@ -6,6 +6,7 @@ struct RunSessionView: View {
     let model: RunSessionModel
     var dismissSession: () -> Void = {}
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AccessibilityFocusState private var statusFocused: Bool
     private let watchMirror = WatchMirrorReceiver.shared
@@ -48,13 +49,13 @@ struct RunSessionView: View {
         } message: {
             Text("Finishing stops recording and saves this completed run on your iPhone.")
         }
-        .task(id: model.state) {
-            guard model.state == .countdown else { return }
+        .task(id: scenePhase == .active && model.state == .countdown) {
+            guard scenePhase == .active, model.state == .countdown else { return }
             // Animation pacing only; never a tracking clock or source of metrics.
             for _ in RunSessionModel.CountdownStep.allCases {
                 do { try await Task.sleep(for: .seconds(1)) }
                 catch { return }
-                guard !Task.isCancelled, model.state == .countdown else { return }
+                guard !Task.isCancelled, scenePhase == .active, model.state == .countdown else { return }
                 model.advanceCountdown()
             }
         }
@@ -65,9 +66,13 @@ struct RunSessionView: View {
                 do { try await Task.sleep(for: .seconds(1)) } catch { return }
             }
         }
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .active { model.foreground() }
-            else if phase == .background { model.background() }
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            if phase == .active {
+                model.foreground()
+            } else {
+                model.cancelCountdown()
+                if phase == .background { model.background() }
+            }
         }
         .onAppear { statusFocused = true }
         .onChange(of: model.state) { _, state in
@@ -91,30 +96,30 @@ struct RunSessionView: View {
     }
 
     private var countdown: some View {
-        VStack(spacing: SlorunSpacing.large) {
-            Spacer(minLength: SlorunSpacing.standard)
-            Text("Get ready").font(.headline)
-            Text(verbatim: model.countdownStep.display)
-                .font(.system(size: countdownSize, weight: .bold, design: .rounded))
-                .monospacedDigit()
-                .lineLimit(1)
-                .minimumScaleFactor(0.5)
-                .contentTransition(reduceMotion ? .identity : .numericText())
-                .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: model.countdownStep)
-                .accessibilityLabel(model.countdownStep == .go ? Text("Go") : Text("\(model.countdownStep.display)"))
-                .accessibilityFocused($statusFocused)
-            Text("Recording begins after GO.").font(.body)
-            Spacer(minLength: SlorunSpacing.standard)
-            Button(role: .cancel) {
-                model.cancelCountdown()
-                dismissSession()
-            } label: {
-                Text("Cancel").font(.headline)
-                    .frame(maxWidth: .infinity, minHeight: 64)
+        ScrollView {
+            VStack(spacing: SlorunSpacing.large) {
+                Text("Get ready").font(.headline)
+                Text(verbatim: model.countdownStep.display)
+                    .font(.system(size: countdownSize, weight: .bold, design: .rounded))
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    .contentTransition(reduceMotion ? .identity : .numericText())
+                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: model.countdownStep)
+                    .accessibilityLabel(model.countdownStep == .go ? Text("Go") : Text("\(model.countdownStep.display)"))
+                    .accessibilityFocused($statusFocused)
+                Text("Recording begins after GO.").font(.body)
             }
-            .buttonStyle(.bordered)
+            .frame(maxWidth: .infinity)
+            .padding(SlorunSpacing.large)
         }
-        .padding(SlorunSpacing.large)
+        .defaultScrollAnchor(.center)
+        .safeAreaInset(edge: .bottom) {
+            Button("Cancel", role: .cancel) { model.cancelCountdown() }
+                .buttonStyle(SlorunSecondaryButtonStyle(fullWidth: true, minimumHeight: SlorunLayout.runControlTarget))
+                .padding(SlorunSpacing.standard)
+                .background(Color(uiColor: .systemBackground))
+        }
     }
 
     private var session: some View {
@@ -151,10 +156,9 @@ struct RunSessionView: View {
                     Button { model.resume() } label: { Label("Resume", systemImage: "play.fill") }
                         .buttonStyle(SlorunPrimaryButtonStyle())
                     Button { model.requestFinish() } label: {
-                        Text("Finish").font(.headline)
-                            .frame(maxWidth: .infinity, minHeight: 64)
+                        Label("Finish", systemImage: "stop.fill")
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(SlorunSecondaryButtonStyle(fullWidth: true, minimumHeight: SlorunLayout.runControlTarget))
                 }
             }
             .padding(SlorunSpacing.standard)
@@ -172,7 +176,9 @@ struct RunSessionView: View {
                 Text("Steady movement with good GPS can resume your run. You can also tap Resume.")
                     .font(.body).foregroundStyle(.secondary)
             }
-            if let issue = model.checkpointIssue { Text(issue).font(.body).foregroundStyle(.secondary) }
+            if let issue = model.checkpointIssue {
+                SlorunFeedback(title: "Checkpoint warning", message: issue, kind: .warning)
+            }
             if let event = model.recentMilestone {
                 Label("Kilometer \(event.id) completed", systemImage: "flag.checkered")
                     .font(.headline).accessibilityAddTraits(.updatesFrequently)
@@ -181,19 +187,33 @@ struct RunSessionView: View {
                 Text("A separate Watch workout is connected or unconfirmed. This iPhone recording stays independent. Check your Watch to avoid recording the same run twice.")
                     .font(.body).foregroundStyle(.secondary)
             }
-            if model.state == .active, let message = model.trackingMessage {
-                Text(message).font(.body).foregroundStyle(.secondary)
+            if model.state == .active {
+                if let message = model.trackingMessage {
+                    Label(message, systemImage: "location.slash")
+                        .font(SlorunTypography.supporting).foregroundStyle(.secondary)
+                } else {
+                    Label("GPS tracking", systemImage: "location.fill")
+                        .font(SlorunTypography.supporting).foregroundStyle(.secondary)
+                }
             }
         }
     }
 
     private var metrics: some View {
         ScrollView {
+            let live = model.tracker.metrics(at: model.displayInstant)
+            let paceUnit = LocalizedStringKey(format.unit.paceDescription)
             VStack(alignment: .leading, spacing: SlorunSpacing.large) {
                 status
-                RunMetricView(title: "Current Pace", value: format.pace(secondsPerKilometer: model.tracker.metrics(at: model.displayInstant).currentPaceSecondsPerKilometer), unit: LocalizedStringKey(format.unit.paceDescription), prominent: true)
-                RunMetricView(title: "Distance", value: format.number(meters: model.snapshot.distanceKilometers * 1000), unit: LocalizedStringKey(format.unit.title.lowercased()))
-                RunMetricView(title: "Elapsed Time", value: model.snapshot.elapsedTime, unit: "minutes and seconds")
+                RunMetricView(title: "Current pace", value: format.pace(secondsPerKilometer: live.currentPaceSecondsPerKilometer), unit: paceUnit, prominent: true)
+                let metricLayout = dynamicTypeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: SlorunSpacing.large))
+                    : AnyLayout(HStackLayout(alignment: .top, spacing: SlorunSpacing.standard))
+                metricLayout {
+                    elapsedMetric
+                    distanceMetric(meters: live.distanceMeters)
+                }
+                RunMetricView(title: "Average pace", value: format.pace(secondsPerKilometer: live.averagePaceSecondsPerKilometer), unit: paceUnit)
                 if model.options.goal != .open {
                     RunGoalStatusView(goal: model.options.goal, progress: model.goalProgress)
                 }
@@ -203,6 +223,14 @@ struct RunSessionView: View {
             }
             .padding(SlorunSpacing.large)
         }
+    }
+
+    private var elapsedMetric: some View {
+        RunMetricView(title: "Elapsed time", value: model.snapshot.elapsedTime, unit: RunMetricView.elapsedUnit(seconds: model.snapshot.elapsedSeconds))
+    }
+
+    private func distanceMetric(meters: Double) -> some View {
+        RunMetricView(title: "Distance", value: format.number(meters: meters), unit: LocalizedStringKey(format.unit.title.lowercased()))
     }
 
     private func finish() {

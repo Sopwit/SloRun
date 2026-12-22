@@ -8,6 +8,10 @@ struct RunMetricView: View {
     var prominent = false
     @ScaledMetric(relativeTo: .largeTitle) private var paceSize = 80
 
+    static func elapsedUnit(seconds: Int) -> LocalizedStringKey {
+        seconds >= 3600 ? "hours, minutes and seconds" : "minutes and seconds"
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: SlorunSpacing.small) {
             Text(title).font(.headline)

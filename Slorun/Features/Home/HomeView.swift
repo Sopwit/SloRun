@@ -9,11 +9,6 @@ struct HomeView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: SlorunSpacing.large) {
-                VStack(alignment: .leading, spacing: SlorunSpacing.small) {
-                    Text(Date.now, format: .dateTime.weekday(.wide).month(.abbreviated).day())
-                        .font(.subheadline).foregroundStyle(.secondary)
-                    Text("Make time for your next run.").font(SlorunTypography.hero).accessibilityAddTraits(.isHeader)
-                }
                 Button(action: openRun) {
                     Label("Free Run", systemImage: "figure.run")
                 }
@@ -29,7 +24,10 @@ struct HomeView: View {
                         Text("\(week.runs.count) saved \(week.runs.count == 1 ? "run" : "runs")")
                     }
                 }
-                SlorunSectionHeading("Recent activity")
+                TrainingHomeCard()
+                if store.historyError == nil || !store.history.isEmpty {
+                    SlorunSectionHeading("Recent activity")
+                }
                 if store.history.isEmpty, store.historyError == nil {
                     ContentUnavailableView("No saved runs", systemImage: "figure.run",
                                            description: Text("Finish a Free Run to see your activity here."))
@@ -40,11 +38,8 @@ struct HomeView: View {
                     }
                 }
                 NavigationLink("Run History") { RunHistoryView() }.buttonStyle(SlorunSecondaryButtonStyle())
-                TrainingHomeCard()
             }
-            .frame(maxWidth: SlorunLayout.readingWidth, alignment: .leading)
-            .padding(SlorunSpacing.standard)
-            .frame(maxWidth: .infinity)
+            .slorunReadingColumn()
         }
         .background(SlorunTheme.background)
         .navigationTitle("Home")

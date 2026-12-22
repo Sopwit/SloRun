@@ -20,29 +20,40 @@ struct RunPreparationView: View {
         scenePhase == .active && !presentsSession
     }
 
+    private var readinessFeedback: SlorunFeedbackKind {
+        switch model.readiness {
+        case .ready: .success
+        case .acquiring: model.isCheckingGPS ? .loading : .information
+        case .denied, .restricted, .reducedAccuracy, .unavailable: .warning
+        default: .information
+        }
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: SlorunSpacing.large) {
                 RunRecoveryNotice()
                 if let title = trainingIntent?.title {
-                    Text("Planned: \(title)").font(.headline)
-                    Text("Saving does not automatically complete this workout. Confirm the association after saving.")
-                    Button("Use Free Run Instead") { trainingIntent?.clear(); goal = preferences.defaultGoal }
+                    SlorunCard {
+                        SlorunSectionHeading("Planned workout")
+                        Text(title).font(.headline)
+                        Text("Confirm the workout association after saving.").foregroundStyle(.secondary)
+                        Button("Use Free Run Instead") { trainingIntent?.clear(); goal = preferences.defaultGoal }
+                            .buttonStyle(SlorunSecondaryButtonStyle())
+                    }
                 }
-                Text("Free Run").font(SlorunTypography.hero).accessibilityAddTraits(.isHeader)
-                NavigationLink("Apple Watch Workout") { WatchCompanionView(receiver: mirror) }
                 if mirror.state.blocksPhoneStart {
-                    Text("A Watch workout is connected or its result is unconfirmed. Check Apple Watch Workout before starting on iPhone.")
-                        .foregroundStyle(.secondary)
+                    SlorunFeedback(title: "Check Apple Watch",
+                                   message: "A Watch workout is connected or its result is unconfirmed.",
+                                   kind: .warning)
+                    NavigationLink("Apple Watch Workout") { WatchCompanionView(receiver: mirror) }
+                        .buttonStyle(SlorunSecondaryButtonStyle())
                 }
-                Text("Find your rhythm.").font(.title2)
-                Text("Record an outdoor run with your iPhone. Completed runs are saved locally on your iPhone.")
-                    .font(.body).foregroundStyle(.secondary)
                 SlorunCard {
-                    Label("Outdoor run", systemImage: "sun.max").font(.headline)
-                    Label(model.readiness.title, systemImage: model.readiness == .ready ? "location.fill" : "location")
-                        .font(.headline)
-                    Text(model.readiness.explanation)
+                    SlorunSectionHeading("Outdoor GPS")
+                    SlorunFeedback(title: LocalizedStringKey(model.readiness.title),
+                                   message: model.readiness.explanation,
+                                   kind: readinessFeedback)
                     if model.readiness == .permissionRequired {
                         Button("Enable Location") { model.enableLocation() }.buttonStyle(SlorunSecondaryButtonStyle())
                     } else if [.denied, .restricted, .reducedAccuracy].contains(model.readiness) {
@@ -52,12 +63,10 @@ struct RunPreparationView: View {
                     } else if !model.isCheckingGPS || [.acquiring, .unavailable].contains(model.readiness) {
                         Button("Check GPS") { model.enableLocation() }.buttonStyle(SlorunSecondaryButtonStyle())
                     }
-                    Text("Heart rate is not connected. You can run without it.").foregroundStyle(.secondary)
                 }
                 .font(.body)
 
                 SlorunCard {
-                    Text("Run goal").font(.headline)
                     RunGoalEditor(goal: $goal)
                     Text(preferences.autoPause ? "Auto-pause on" : "Auto-pause off").foregroundStyle(.secondary)
                     NavigationLink("Running Settings") { RunningSettingsView() }
@@ -74,15 +83,17 @@ struct RunPreparationView: View {
                 .accessibilityHint("Recording starts after the countdown when GPS is ready.")
                 Text("Finish your run to save it. If interrupted, the latest checkpoint may be available for review only; recording cannot continue after termination.")
                     .font(.body).foregroundStyle(.secondary)
+                if !mirror.state.blocksPhoneStart {
+                    NavigationLink("Apple Watch Workout") { WatchCompanionView(receiver: mirror) }
+                        .buttonStyle(SlorunSecondaryButtonStyle())
+                }
                 NavigationLink("Run History") { RunHistoryView() }.buttonStyle(SlorunSecondaryButtonStyle())
                 if let completed = store.history.first {
                     NavigationLink("Review Last Run") { StoredRunDetailView(id: completed.id) }
                         .buttonStyle(SlorunSecondaryButtonStyle())
                 }
             }
-            .frame(maxWidth: SlorunLayout.readingWidth, alignment: .leading)
-            .padding(SlorunSpacing.standard)
-            .frame(maxWidth: .infinity)
+            .slorunReadingColumn()
         }
         .background(SlorunTheme.background)
         .navigationTitle("Run")

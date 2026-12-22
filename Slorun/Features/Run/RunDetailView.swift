@@ -18,16 +18,16 @@ struct RunDetailView: View {
                 if let id = snapshot.storedID { HealthRunStatusView(id: id) }
                 RunMetricView(title: "Distance", value: format.number(meters: snapshot.distanceKilometers * 1000), unit: LocalizedStringKey(format.unit.title.lowercased()), prominent: true)
                 RunMetricView(title: "Average Pace", value: format.pace(secondsPerKilometer: snapshot.actualAveragePace), unit: LocalizedStringKey(format.unit.paceDescription))
-                RunMetricView(title: "Duration", value: snapshot.elapsedTime, unit: "minutes and seconds")
+                RunMetricView(title: "Duration", value: snapshot.elapsedTime, unit: RunMetricView.elapsedUnit(seconds: snapshot.elapsedSeconds))
                 if let heartRate = snapshot.heartRate {
                     RunMetricView(title: "Heart Rate", value: heartRate.formatted(), unit: "beats per minute")
                 }
                 if !snapshot.isSample {
-                    section("Run Goal") {
+                    SlorunSection("Run Goal") {
                         RunGoalStatusView(goal: snapshot.goal, progress: snapshot.goalProgress, issue: snapshot.goalIssue)
                     }
                 }
-                section("Route") {
+                SlorunSection("Route") {
                     if snapshot.isSample {
                         Text("No recorded route for this sample activity.")
                     } else if let issue = snapshot.routeIssue {
@@ -38,7 +38,7 @@ struct RunDetailView: View {
                         Text("No recorded coordinates for this run.").foregroundStyle(.secondary)
                     }
                 }
-                section("Splits") {
+                SlorunSection("Splits") {
                     if let issue = snapshot.splitIssue { Text(issue).foregroundStyle(.secondary) }
                     else if snapshot.splits.isEmpty { Text("No completed kilometer splits.").foregroundStyle(.secondary) }
                     ForEach(snapshot.splits) { split in
@@ -50,7 +50,7 @@ struct RunDetailView: View {
                         .accessibilityElement(children: .combine)
                     }
                 }
-                section("Pace") {
+                SlorunSection("Pace") {
                     Text("Average pace: \(format.pace(secondsPerKilometer: snapshot.actualAveragePace)) \(format.unit.paceSymbol)")
                     let paceSplits = snapshot.splits.compactMap { split -> (id: Int, minutesPerUnit: Double)? in
                         guard let pace = split.paceSecondsPerKilometer else { return nil }
@@ -61,7 +61,6 @@ struct RunDetailView: View {
                             Chart(paceSplits, id: \.id) { item in
                                 LineMark(x: .value("Split", item.id), y: .value("Pace", item.minutesPerUnit))
                                     .foregroundStyle(SlorunTheme.accent)
-                                    .interpolationMethod(.catmullRom)
                                 PointMark(x: .value("Split", item.id), y: .value("Pace", item.minutesPerUnit))
                                     .foregroundStyle(SlorunTheme.accent)
                             }
@@ -78,22 +77,19 @@ struct RunDetailView: View {
                         Text("At least two completed splits are needed to show a pace trend.").foregroundStyle(.secondary)
                     }
                 }
-                section("Heart Rate") {
-                    if let heartRate = snapshot.heartRate {
-                        Text("Sample heart rate: \(heartRate) bpm")
-                    } else {
-                        Text("Heart rate is unavailable until a supported source is connected.")
+                if snapshot.heartRate == nil {
+                    SlorunSection("Heart Rate") {
+                        Text("No heart-rate data was recorded.").foregroundStyle(.secondary)
                     }
-                    Text("No sensor is connected. Heart-rate history is unavailable.").foregroundStyle(.secondary)
                 }
-                section("Elevation") {
+                SlorunSection("Elevation") {
                     if let gain = snapshot.elevationGainMeters {
                         Text("Gain: \(gain.formatted(.number.precision(.fractionLength(0)))) m")
                         Text(snapshot.elevationIsComplete ? "GPS altitude estimate." : "Incomplete GPS altitude estimate; some samples lacked reliable altitude.")
                             .foregroundStyle(.secondary)
                     } else { Text("Reliable elevation data is unavailable.") }
                 }
-                section("Run Information") {
+                SlorunSection("Run Information") {
                     Text("Type: Free Run")
                     Text(snapshot.isSample ? "Source: Slorun demo fixture" : "Source: iPhone Core Location")
                     Text(snapshot.storedID != nil ? "Storage: Saved on this iPhone" : "Storage: Not saved")
@@ -104,9 +100,10 @@ struct RunDetailView: View {
                     }
                 }
             }
-            .padding(SlorunSpacing.large)
+            .slorunReadingColumn(inset: SlorunSpacing.large)
         }
-        .navigationTitle("Free Run")
+        .background(SlorunTheme.background)
+        .navigationTitle("Run Details")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
         .toolbar {
@@ -116,14 +113,6 @@ struct RunDetailView: View {
         }
     }
 
-    private func section<Content: View>(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: SlorunSpacing.standard) {
-            Divider()
-            Text(title).font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
-            content().font(.body)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
 }
 
 #Preview("Detail") { NavigationStack { RunDetailView(snapshot: RunDemoData.sample) } }
