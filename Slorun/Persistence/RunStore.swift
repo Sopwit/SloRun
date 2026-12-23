@@ -30,8 +30,12 @@ final class RunStore: RunSaving {
     private(set) var history: [RunHistoryEntry] = []
     private(set) var historyError: String?
     private(set) var invalidSummaryCount = 0
+    /// Monotonic counter incremented on every history, training plan, or workout library mutation to drive O(1) analytics cache invalidation.
+    private(set) var dataRevision: UInt64 = 0
     @ObservationIgnored private let container: ModelContainer
     @ObservationIgnored private let context: ModelContext
+
+    var modelContainer: ModelContainer { container }
 
     init(container: ModelContainer, health: HealthExportController? = nil) {
         self.health = health ?? HealthExportController()
@@ -39,11 +43,18 @@ final class RunStore: RunSaving {
         let sharedContext = ModelContext(container)
         context = sharedContext
         sharedContext.autosaveEnabled = false
-        let trainingStore = TrainingStore(context: sharedContext)
+        var notifyChange: () -> Void = {}
+        let trainingStore = TrainingStore(context: sharedContext, onChange: {
+            notifyChange()
+        })
         training = trainingStore
         workoutLibrary = WorkoutLibraryStore(context: sharedContext, onChange: {
             trainingStore.refresh(validRunIDs: trainingStore.validRunIDs)
+            notifyChange()
         })
+        notifyChange = { [weak self] in
+            self?.dataRevision &+= 1
+        }
         refresh()
     }
 
@@ -60,6 +71,9 @@ final class RunStore: RunSaving {
     }
 
     func refresh() {
+        let previousIDs = history.map(\.id)
+        let previousInvalid = invalidSummaryCount
+        let previousError = historyError
         do {
             // Content is a separate, faulted one-to-one model; summaries never access its blobs.
             let descriptor = FetchDescriptor<StoredRun>(sortBy: [SortDescriptor(\.startedAt, order: .reverse)])
@@ -85,6 +99,9 @@ final class RunStore: RunSaving {
         } catch { historyError = "Run history could not be loaded. Retry without deleting your data."
             training.refresh(validRunIDs: [])
             workoutLibrary.refresh()
+        }
+        if history.map(\.id) != previousIDs || invalidSummaryCount != previousInvalid || historyError != previousError || dataRevision == 0 {
+            dataRevision &+= 1
         }
     }
 
@@ -164,8 +181,11 @@ final class RunStore: RunSaving {
         context.delete(stored) // Cascades to the one content model, including both payloads.
         do { try context.save() }
         catch { context.rollback(); throw error }
-        history.removeAll { $0.id == id }
+        let revisionBeforeRefresh = dataRevision
         refresh()
+        if dataRevision == revisionBeforeRefresh {
+            dataRevision &+= 1
+        }
     }
 
     private func applyGoal(_ row: StoredRun, to snapshot: inout RunSessionSnapshot) {

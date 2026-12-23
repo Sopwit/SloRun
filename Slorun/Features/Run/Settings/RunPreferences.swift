@@ -1,6 +1,52 @@
 import Foundation
 import Observation
 
+/// Backward-compatible user preferences for Live Activities, Widgets, and Local Training Reminders.
+nonisolated struct PlatformIntegrationPreferences: Codable, Equatable, Sendable {
+    var liveActivitiesEnabled: Bool = true
+    var redactLiveActivityOnLockScreen: Bool = false
+    var widgetPrivacyMode: WidgetPrivacyMode = .standard
+    /// Opt-in only; never enabled automatically on first launch.
+    var trainingRemindersEnabled: Bool = false
+    var reminderHour: Int = 8
+    var reminderMinute: Int = 0
+    /// Optional per-workout reminder opt-outs within an active plan.
+    var mutedWorkoutReminderIDs: Set<UUID> = []
+
+    init(
+        liveActivitiesEnabled: Bool = true,
+        redactLiveActivityOnLockScreen: Bool = false,
+        widgetPrivacyMode: WidgetPrivacyMode = .standard,
+        trainingRemindersEnabled: Bool = false,
+        reminderHour: Int = 8,
+        reminderMinute: Int = 0,
+        mutedWorkoutReminderIDs: Set<UUID> = []
+    ) {
+        self.liveActivitiesEnabled = liveActivitiesEnabled
+        self.redactLiveActivityOnLockScreen = redactLiveActivityOnLockScreen
+        self.widgetPrivacyMode = widgetPrivacyMode
+        self.trainingRemindersEnabled = trainingRemindersEnabled
+        self.reminderHour = min(23, max(0, reminderHour))
+        self.reminderMinute = min(59, max(0, reminderMinute))
+        self.mutedWorkoutReminderIDs = mutedWorkoutReminderIDs
+    }
+
+    var clampedHour: Int { min(23, max(0, reminderHour)) }
+    var clampedMinute: Int { min(59, max(0, reminderMinute)) }
+
+    func isWorkoutReminderMuted(_ workoutID: UUID) -> Bool {
+        mutedWorkoutReminderIDs.contains(workoutID)
+    }
+
+    mutating func setWorkoutReminderMuted(_ muted: Bool, for workoutID: UUID) {
+        if muted {
+            mutedWorkoutReminderIDs.insert(workoutID)
+        } else {
+            mutedWorkoutReminderIDs.remove(workoutID)
+        }
+    }
+}
+
 @MainActor @Observable
 final class RunPreferences {
     @ObservationIgnored private let defaults: UserDefaults
@@ -22,6 +68,16 @@ final class RunPreferences {
             }
         }
     }
+    var platform: PlatformIntegrationPreferences {
+        didSet {
+            var normalized = platform
+            normalized.reminderHour = platform.clampedHour
+            normalized.reminderMinute = platform.clampedMinute
+            if let data = try? JSONEncoder().encode(normalized) {
+                defaults.set(data, forKey: "run.platform.v1")
+            }
+        }
+    }
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         distanceUnit = DistanceUnit(rawValue: defaults.string(forKey: "run.distanceUnit.v1") ?? "") ?? .kilometers
@@ -34,5 +90,15 @@ final class RunPreferences {
             try? JSONDecoder().decode(AssistantPreferences.self, from: $0)
         }
         assistant = storedAssistant ?? AssistantPreferences()
+        let storedPlatform = defaults.data(forKey: "run.platform.v1").flatMap {
+            try? JSONDecoder().decode(PlatformIntegrationPreferences.self, from: $0)
+        }
+        if var storedPlatform {
+            storedPlatform.reminderHour = storedPlatform.clampedHour
+            storedPlatform.reminderMinute = storedPlatform.clampedMinute
+            platform = storedPlatform
+        } else {
+            platform = PlatformIntegrationPreferences()
+        }
     }
 }

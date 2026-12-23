@@ -23,8 +23,9 @@ import SwiftData
     @ObservationIgnored private let context: ModelContext
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private let beforeSave: () throws -> Void
-    init(context: ModelContext, now: @escaping () -> Date = { .now }, beforeSave: @escaping () throws -> Void = {}) {
-        self.context = context; self.now = now; self.beforeSave = beforeSave
+    @ObservationIgnored private let onChange: () -> Void
+    init(context: ModelContext, now: @escaping () -> Date = { .now }, beforeSave: @escaping () throws -> Void = {}, onChange: @escaping () -> Void = {}) {
+        self.context = context; self.now = now; self.beforeSave = beforeSave; self.onChange = onChange
     }
     var active: TrainingPlan? { plans.first { $0.lifecycle == .active } }
     func refresh(validRunIDs: Set<UUID>) {
@@ -143,6 +144,7 @@ import SwiftData
     private func commit() throws {
         do { try beforeSave(); try context.save() } catch { context.rollback(); refresh(validRunIDs: validRunIDs); throw error }
         refresh(validRunIDs: validRunIDs)
+        onChange()
     }
     private func planRow(_ id: UUID) throws -> StoredPlan? {
         var query = FetchDescriptor<StoredPlan>(predicate: #Predicate { $0.id == id }); query.fetchLimit = 1

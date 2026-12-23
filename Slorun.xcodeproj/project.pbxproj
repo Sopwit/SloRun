@@ -15,21 +15,39 @@
 			remoteInfo = Slorun;
 		};
         C0000000000000000000000D = {isa = PBXContainerItemProxy; containerPortal = 2DCAE65830726BA900FA08BF; proxyType = 1; remoteGlobalIDString = C00000000000000000000003; remoteInfo = SlorunWatch; };
+		D0000000000000000000000D /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 2DCAE65830726BA900FA08BF /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = D00000000000000000000003;
+			remoteInfo = SlorunWidgets;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXBuildFile section */
         C0000000000000000000000E = {isa = PBXBuildFile; fileRef = C00000000000000000000001; settings = {ATTRIBUTES = (RemoveHeadersOnCopy,); }; };
+		D0000000000000000000000E /* SlorunWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = D00000000000000000000001 /* SlorunWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 /* Begin PBXCopyFilesBuildPhase section */
         C0000000000000000000000F /* Embed Watch Content */ = {
             isa = PBXCopyFilesBuildPhase; dstPath = "$(CONTENTS_FOLDER_PATH)/Watch"; dstSubfolderSpec = 16;
             files = (C0000000000000000000000E,); name = "Embed Watch Content";
         };
+		D0000000000000000000000F /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				D0000000000000000000000E /* SlorunWidgets.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+		};
 /* End PBXCopyFilesBuildPhase section */
 /* Begin PBXFileReference section */
 		2DCAE66030726BA900FA08BF /* Slorun.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Slorun.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A00000000000000000000001 /* SlorunTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = SlorunTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
         C00000000000000000000001 /* SlorunWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SlorunWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		D00000000000000000000001 /* SlorunWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = SlorunWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -46,6 +64,14 @@
             membershipExceptions = (Info.plist, SlorunWatch.entitlements,);
             target = C00000000000000000000003;
         };
+		D00000000000000000000002 /* Exceptions for "SlorunWidgets" folder in "SlorunWidgets" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+				SlorunWidgets.entitlements,
+			);
+			target = D00000000000000000000003 /* SlorunWidgets */;
+		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -70,6 +96,19 @@
         C00000000000000000000005 /* Shared */ = {
             isa = PBXFileSystemSynchronizedRootGroup; path = Shared; sourceTree = "<group>";
         };
+		D00000000000000000000004 /* SlorunWidgets */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				D00000000000000000000002 /* Exceptions for "SlorunWidgets" folder in "SlorunWidgets" target */,
+			);
+			path = SlorunWidgets;
+			sourceTree = "<group>";
+		};
+		D00000000000000000000005 /* SlorunShared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = SlorunShared;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -84,6 +123,11 @@
 			);
 		};
         C00000000000000000000006 = {isa = PBXFrameworksBuildPhase; files = (); };
+		D00000000000000000000006 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			files = (
+			);
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -94,6 +138,8 @@
 				A00000000000000000000002 /* SlorunTests */,
                 C00000000000000000000004 /* SlorunWatch */,
                 C00000000000000000000005 /* Shared */,
+				D00000000000000000000005 /* SlorunShared */,
+				D00000000000000000000004 /* SlorunWidgets */,
 				2DCAE66130726BA900FA08BF /* Products */,
 			);
 			sourceTree = "<group>";
@@ -104,6 +150,7 @@
 				2DCAE66030726BA900FA08BF /* Slorun.app */,
 				A00000000000000000000001 /* SlorunTests.xctest */,
                 C00000000000000000000001 /* SlorunWatch.app */,
+				D00000000000000000000001 /* SlorunWidgets.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -119,15 +166,20 @@
 				2DCAE65D30726BA900FA08BF /* Frameworks */,
 				2DCAE65E30726BA900FA08BF /* Resources */,
                 C0000000000000000000000F /* Embed Watch Content */,
+				D0000000000000000000000F /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			fileSystemSynchronizedGroups = (
 				2DCAE66230726BA900FA08BF /* Slorun */,
                 C00000000000000000000005 /* Shared */,
+				D00000000000000000000005 /* SlorunShared */,
 			);
 			name = Slorun;
-            dependencies = (C0000000000000000000000C,);
+            dependencies = (
+				C0000000000000000000000C,
+				D0000000000000000000000C /* PBXTargetDependency */,
+			);
 			productName = Slorun;
 			productReference = 2DCAE66030726BA900FA08BF /* Slorun.app */;
 			productType = "com.apple.product-type.application";
@@ -163,6 +215,27 @@
             productReference = C00000000000000000000001;
             productType = "com.apple.product-type.application";
         };
+		D00000000000000000000003 /* SlorunWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D00000000000000000000009 /* Build configuration list for PBXNativeTarget "SlorunWidgets" */;
+			buildPhases = (
+				D00000000000000000000007 /* Sources */,
+				D00000000000000000000006 /* Frameworks */,
+				D00000000000000000000008 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				D00000000000000000000004 /* SlorunWidgets */,
+				D00000000000000000000005 /* SlorunShared */,
+			);
+			name = SlorunWidgets;
+			productName = SlorunWidgets;
+			productReference = D00000000000000000000001 /* SlorunWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -183,10 +256,17 @@
 					2DCAE65F30726BA900FA08BF = {
 						CreatedOnToolsVersion = 27.0;
 						SystemCapabilities = {
+							com.apple.ApplicationGroups.iOS = { enabled = 1; };
 							com.apple.HealthKit = { enabled = 1; };
 							com.apple.BackgroundModes = {
 								enabled = 1;
 							};
+						};
+					};
+					D00000000000000000000003 = {
+						CreatedOnToolsVersion = 27.0;
+						SystemCapabilities = {
+							com.apple.ApplicationGroups.iOS = { enabled = 1; };
 						};
 					};
 				};
@@ -208,6 +288,7 @@
 				2DCAE65F30726BA900FA08BF /* Slorun */,
 				A00000000000000000000003 /* SlorunTests */,
                 C00000000000000000000003 /* SlorunWatch */,
+				D00000000000000000000003 /* SlorunWidgets */,
 			);
 		};
 /* End PBXProject section */
@@ -224,6 +305,11 @@
 			);
 		};
         C00000000000000000000008 = {isa = PBXResourcesBuildPhase; files = (); };
+		D00000000000000000000008 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			files = (
+			);
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -238,6 +324,11 @@
 			);
 		};
         C00000000000000000000007 = {isa = PBXSourcesBuildPhase; files = (); };
+		D00000000000000000000007 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			files = (
+			);
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -247,6 +338,11 @@
 			targetProxy = A00000000000000000000007 /* PBXContainerItemProxy */;
 		};
         C0000000000000000000000C = {isa = PBXTargetDependency; target = C00000000000000000000003; targetProxy = C0000000000000000000000D; };
+		D0000000000000000000000C /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = D00000000000000000000003 /* SlorunWidgets */;
+			targetProxy = D0000000000000000000000D /* PBXContainerItemProxy */;
+		};
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
@@ -395,6 +491,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
+				LM_SKIP_METADATA_EXTRACTION = NO;
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = slowrunnn.Slorun;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -430,6 +527,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
+				LM_SKIP_METADATA_EXTRACTION = NO;
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = slowrunnn.Slorun;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -519,6 +617,72 @@
                 TARGETED_DEVICE_FAMILY = 4;
                 WATCHOS_DEPLOYMENT_TARGET = 10.0;
 }; name = Release; };
+		D0000000000000000000000A /* Debug configuration for PBXNativeTarget "SlorunWidgets" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = SlorunWidgets/SlorunWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = M2B2PJGA35;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = SlorunWidgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Slorun;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = slowrunnn.Slorun.Widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		D0000000000000000000000B /* Release configuration for PBXNativeTarget "SlorunWidgets" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = SlorunWidgets/SlorunWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = M2B2PJGA35;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = SlorunWidgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Slorun;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = slowrunnn.Slorun.Widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -547,6 +711,14 @@
 			defaultConfigurationName = Release;
 		};
         C00000000000000000000009 = {isa = XCConfigurationList; buildConfigurations = (C0000000000000000000000A, C0000000000000000000000B,); defaultConfigurationName = Release; };
+		D00000000000000000000009 /* Build configuration list for PBXNativeTarget "SlorunWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D0000000000000000000000A /* Debug configuration for PBXNativeTarget "SlorunWidgets" */,
+				D0000000000000000000000B /* Release configuration for PBXNativeTarget "SlorunWidgets" */,
+			);
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 	};
 	rootObject = 2DCAE65830726BA900FA08BF /* Project object */;

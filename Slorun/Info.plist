@@ -2,10 +2,25 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <key>NSHealthShareUsageDescription</key>
-    <string>Slorun checks workouts and routes it added to Apple Health so retries can finish your export without duplicates. Slorun does not import your Health history.</string>
-    <key>NSHealthUpdateUsageDescription</key>
-    <string>Slorun adds your saved runs, recorded distance, and GPS routes to Apple Health when you connect it or choose to export a run.</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLName</key>
+			<string>slowrunnn.Slorun</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>slorun</string>
+			</array>
+		</dict>
+	</array>
+	<key>NSHealthShareUsageDescription</key>
+	<string>Slorun checks workouts and routes it added to Apple Health so retries can finish your export without duplicates. Slorun does not import your Health history.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>Slorun adds your saved runs, recorded distance, and GPS routes to Apple Health when you connect it or choose to export a run.</string>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>location</string>

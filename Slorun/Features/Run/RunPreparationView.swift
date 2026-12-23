@@ -7,6 +7,8 @@ struct RunPreparationView: View {
     @Environment(RunPreferences.self) private var preferences
     @Environment(RunWeather.self) private var weather: RunWeather?
     @Environment(RecommendationDismissalStore.self) private var dismissals: RecommendationDismissalStore?
+    @Environment(RunLiveActivityController.self) private var liveActivities: RunLiveActivityController?
+    @Environment(AppNavigationRouter.self) private var navigationRouter: AppNavigationRouter?
     @State private var goal: RunGoal = .open
     @State private var previousDefault: RunGoal?
     @Environment(RunStore.self) private var store
@@ -172,10 +174,16 @@ struct RunPreparationView: View {
             }
         }
         .onAppear {
+            model.onSessionLifecycleChange = { [liveActivities, navigationRouter, preferences] updatedModel in
+                let inFlight = updatedModel.state != .preparing
+                navigationRouter?.updateActiveSession(sessionID: updatedModel.sessionID, inFlight: inFlight)
+                liveActivities?.sync(with: updatedModel, preferences: preferences)
+            }
             if let intentGoal = trainingIntent?.goal,
                trainingIntent?.plannedWorkout == nil,
                trainingIntent?.structuredWorkout == nil {
                 goal = intentGoal
+                trainingIntent?.clear()
             } else if previousDefault != preferences.defaultGoal {
                 goal = preferences.defaultGoal
                 previousDefault = preferences.defaultGoal
@@ -192,7 +200,23 @@ struct RunPreparationView: View {
         .onChange(of: preferences.defaultGoal) { _, value in
             if model.state == .preparing { goal = value; previousDefault = value }
         }
+        .onChange(of: preferences.distanceUnit) { _, _ in
+            liveActivities?.sync(with: model, preferences: preferences)
+        }
+        .onChange(of: preferences.platform.liveActivitiesEnabled) { _, _ in
+            liveActivities?.sync(with: model, preferences: preferences)
+        }
+        .onChange(of: preferences.platform.redactLiveActivityOnLockScreen) { _, _ in
+            liveActivities?.sync(with: model, preferences: preferences)
+        }
+        .onChange(of: presentsSession) { _, isPresented in
+            let inFlight = isPresented || model.state != .preparing
+            navigationRouter?.updateActiveSession(sessionID: model.sessionID, inFlight: inFlight)
+        }
         .onChange(of: model.state) { old, new in
+            let inFlight = presentsSession || new != .preparing
+            navigationRouter?.updateActiveSession(sessionID: model.sessionID, inFlight: inFlight)
+            liveActivities?.sync(with: model, preferences: preferences)
             if old == .completed, new == .preparing { goal = preferences.defaultGoal }
         }
         .onDisappear { model.leavePreparation() }
@@ -246,7 +270,7 @@ struct RunPreparationView: View {
         case .prepareGoal(let suggestedGoal):
             trainingIntent?.clear()
             goal = suggestedGoal
-        case .openRunDetail, .openPlan, .openRunPreparation:
+        case .openRunDetail, .compareRuns, .openPlan, .openRunPreparation:
             break
         }
     }

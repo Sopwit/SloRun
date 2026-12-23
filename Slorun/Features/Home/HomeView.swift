@@ -9,8 +9,14 @@ struct HomeView: View {
     @Environment(RecommendationDismissalStore.self) private var dismissals: RecommendationDismissalStore?
     var openRun: () -> Void = {}
     var weatherAuthorized = false
+    private struct ComparisonPair: Identifiable, Hashable {
+        let baselineID: UUID
+        let comparisonID: UUID
+        var id: String { "\(baselineID.uuidString)-\(comparisonID.uuidString)" }
+    }
     @State private var selectedRunID: UUID?
     @State private var selectedPlanID: UUID?
+    @State private var selectedComparison: ComparisonPair?
     private var week: RunPeriodSummary { RunStatistics.period(.week, history: store.history) }
 
     private var homeRecommendation: RunRecommendation? {
@@ -89,6 +95,9 @@ struct HomeView: View {
         .navigationDestination(item: $selectedPlanID) { planID in
             TrainingPlanDetailView(id: planID)
         }
+        .navigationDestination(item: $selectedComparison) { pair in
+            RunComparisonView(initialBaselineID: pair.baselineID, initialComparisonID: pair.comparisonID)
+        }
     }
 
     private func handleRecommendationAction(_ action: RecommendationAction) {
@@ -106,6 +115,8 @@ struct HomeView: View {
             trainingIntent?.prepareGoal(goal)
         case .openRunDetail(let runID):
             selectedRunID = runID
+        case .compareRuns(let baselineID, let comparisonID):
+            selectedComparison = ComparisonPair(baselineID: baselineID, comparisonID: comparisonID)
         case .openPlan(let planID):
             selectedPlanID = planID
         case .openRunPreparation:

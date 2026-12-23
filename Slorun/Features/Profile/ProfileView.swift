@@ -41,6 +41,14 @@ struct ProfileView: View {
                         Text("Export saved runs").foregroundStyle(.secondary)
                     }
                 }
+                NavigationLink {
+                    PlatformIntegrationsSettingsView()
+                } label: {
+                    VStack(alignment: .leading, spacing: SlorunSpacing.small) {
+                        Label("iOS Widgets, Live Activities & Reminders", systemImage: "apps.iphone")
+                        Text("Lock Screen, Dynamic Island, widgets & workout reminders").foregroundStyle(.secondary)
+                    }
+                }
             }
             Section("Privacy & App") {
                 NavigationLink("Privacy") {
@@ -49,6 +57,7 @@ struct ProfileView: View {
                             Text("Runs, GPS routes and training plans are stored locally on this iPhone. Your optional name and photo stay in Slorun's private storage. Selected photos are resized and re-encoded without their original metadata; Slorun does not write to your photo library.")
                             Text("Profile and interrupted-run checkpoint files are excluded from backups. Display preferences use local device settings. No profile data is sent to a backend.")
                             Text("Location starts only after you enable GPS. Ongoing runs can use location in the background. Bounded checkpoints may preserve part of an interrupted run for review; they do not resume recording or export to Health after relaunch. Completed runs can be deleted from Run History. Apple Health export is optional; deleting a Slorun run does not delete its Health copy.")
+                            Text("Live Activities and widgets show only concise run totals (active duration, distance, pace, and scheduled workout summaries). GPS routes, coordinates, and personal profile details are never shared with widgets or Lock Screen surfaces. Local workout reminders run entirely on-device without remote push servers.")
                         }
                     }.navigationTitle("Privacy")
                 }

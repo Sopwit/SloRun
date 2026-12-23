@@ -7,7 +7,9 @@ nonisolated enum RecommendationCategory: String, CaseIterable, Codable, Hashable
     case structuredWorkout
     case continueGoal
     case repeatRecentRun
+    case verifiedPersonalRecord
     case weeklyProgress
+    case compareEquivalentRuns
     case reviewLatestRun
 }
 
@@ -23,6 +25,7 @@ nonisolated enum RecommendationAction: Equatable, Sendable {
     case prepareStructuredWorkout(workoutID: UUID, title: String)
     case prepareGoal(RunGoal)
     case openRunDetail(runID: UUID)
+    case compareRuns(baselineID: UUID, comparisonID: UUID)
     case openPlan(planID: UUID)
     case openRunPreparation
 
@@ -31,6 +34,7 @@ nonisolated enum RecommendationAction: Equatable, Sendable {
         case .preparePlannedWorkout, .prepareStructuredWorkout: String(localized: "Prepare Workout")
         case .prepareGoal: String(localized: "Use This Goal")
         case .openRunDetail: String(localized: "Review Run")
+        case .compareRuns: String(localized: "Compare Runs")
         case .openPlan: String(localized: "View Plan")
         case .openRunPreparation: String(localized: "Open Run")
         }
@@ -225,6 +229,42 @@ enum LocalRecommendationEngine {
             }
         }
 
+        // 3b. Newly achieved verified personal record (Priority 58) — requires at least 2 saved runs so first-ever run is not over-reported.
+        let analyticsSummaries = RunStatistics.summaries(from: realRuns, plans: activePlan.map { [$0] } ?? [])
+            .filter { $0.startedAt <= now }
+        if analyticsSummaries.count >= 2,
+           let latestSummary = analyticsSummaries.first,
+           (0...7 * 86_400).contains(now.timeIntervalSince(latestSummary.startedAt)) {
+            let prReport = RunStatistics.personalRecords(summaries: analyticsSummaries, details: [:])
+            let heldRecords = prReport.verifiedRecords(heldBy: latestSummary.id)
+            if let primaryPR = heldRecords.first {
+                let prValueText: String = switch primaryPR.kind {
+                case .longestDistance:
+                    format.distance(meters: primaryPR.value)
+                case .highestElevationGain:
+                    "\(primaryPR.value.formatted(.number.precision(.fractionLength(0)))) m"
+                default:
+                    DistanceFormat.clock(primaryPR.value.rounded())
+                }
+                let extraCount = heldRecords.count - 1
+                let extraSuffix = extraCount > 0
+                    ? String(localized: " (+\(extraCount) more verified \(extraCount == 1 ? "record" : "records"))")
+                    : ""
+                let priorCount = analyticsSummaries.count - 1
+                results.append(RunRecommendation(
+                    id: "verified-pr-\(latestSummary.id.uuidString)-\(primaryPR.kind.rawValue)",
+                    category: .verifiedPersonalRecord,
+                    title: String(localized: "Verified Personal Record"),
+                    message: String(localized: "\(primaryPR.kind.title): \(prValueText)\(extraSuffix) on \(latestSummary.startedAt.formatted(date: .abbreviated, time: .omitted))."),
+                    reason: String(localized: "Verified from local recorded data across \(priorCount + 1) saved runs."),
+                    contexts: [.home, .completion],
+                    priority: 58,
+                    action: .openRunDetail(runID: latestSummary.id),
+                    dismissible: true
+                ))
+            }
+        }
+
         // 4. Current weekly progress summary (Priority 50) — only when real saved runs exist this week.
         let weekSummary = RunStatistics.period(.week, history: realRuns, now: now, calendar: calendar)
         if !weekSummary.runs.isEmpty {
@@ -241,6 +281,49 @@ enum LocalRecommendationEngine {
                 action: nil,
                 dismissible: true
             ))
+        }
+
+        // 4b. Compare equivalent recent workouts or runs (Priority 45) — factual side-by-side comparison without fitness claims.
+        if analyticsSummaries.count >= 2,
+           let latestSummary = analyticsSummaries.first,
+           (0...14 * 86_400).contains(now.timeIntervalSince(latestSummary.startedAt)),
+           latestSummary.distanceMeters >= 1_000,
+           latestSummary.averagePaceSecondsPerKilometer != nil {
+            let priorComparable = analyticsSummaries.dropFirst().first { candidate in
+                let gap = latestSummary.startedAt.timeIntervalSince(candidate.startedAt)
+                guard gap >= 0, gap <= 60 * 86_400,
+                      candidate.distanceMeters >= 1_000,
+                      candidate.averagePaceSecondsPerKilometer != nil else { return false }
+                if let latestWorkout = latestSummary.structuredWorkoutName,
+                   let priorWorkout = candidate.structuredWorkoutName {
+                    return latestWorkout == priorWorkout
+                }
+                guard latestSummary.isStructuredWorkout == candidate.isStructuredWorkout else { return false }
+                return (latestSummary.distanceMeters * 0.80...latestSummary.distanceMeters * 1.25).contains(candidate.distanceMeters)
+            }
+
+            if let priorComparable {
+                let isMatchingWorkout = latestSummary.isStructuredWorkout
+                    && latestSummary.structuredWorkoutName == priorComparable.structuredWorkoutName
+                let title = isMatchingWorkout
+                    ? String(localized: "Compare Repeated Workouts")
+                    : String(localized: "Compare Equivalent Runs")
+                let priorDate = priorComparable.startedAt.formatted(date: .abbreviated, time: .omitted)
+                let message = isMatchingWorkout
+                    ? String(localized: "Compare two saved sessions of \(latestSummary.primaryDisplayTitle) (latest vs \(priorDate)).")
+                    : String(localized: "Compare your \(format.distance(meters: latestSummary.distanceMeters)) run with your \(format.distance(meters: priorComparable.distanceMeters)) run on \(priorDate).")
+                results.append(RunRecommendation(
+                    id: "compare-runs-\(priorComparable.id.uuidString)-\(latestSummary.id.uuidString)",
+                    category: .compareEquivalentRuns,
+                    title: title,
+                    message: message,
+                    reason: String(localized: "Selected from saved runs with comparable distance and structure within 60 days."),
+                    contexts: [.home, .completion],
+                    priority: 45,
+                    action: .compareRuns(baselineID: priorComparable.id, comparisonID: latestSummary.id),
+                    dismissible: true
+                ))
+            }
         }
 
         // 5. Review latest saved run (Priority 40) — only when real history exists.

@@ -10,6 +10,13 @@ struct RunCompletionView: View {
     var saveState: RunSessionModel.SaveState = .notSaved
     var retrySave: () -> Void = {}
     var done: () -> Void = {}
+    private struct CompletionComparisonPair: Identifiable, Hashable {
+        let baselineID: UUID
+        let comparisonID: UUID
+        var id: String { "\(baselineID.uuidString)-\(comparisonID.uuidString)" }
+    }
+    @State private var selectedRecommendationRunID: UUID?
+    @State private var selectedComparisonPair: CompletionComparisonPair?
     @AccessibilityFocusState private var titleFocused: Bool
 
     var body: some View {
@@ -65,6 +72,16 @@ struct RunCompletionView: View {
                     if let recommendation = completionRecommendation(store: store) {
                         RecommendationCardView(
                             recommendation: recommendation,
+                            onAction: { action in
+                                switch action {
+                                case .openRunDetail(let runID):
+                                    selectedRecommendationRunID = runID
+                                case .compareRuns(let baselineID, let comparisonID):
+                                    selectedComparisonPair = CompletionComparisonPair(baselineID: baselineID, comparisonID: comparisonID)
+                                default:
+                                    break
+                                }
+                            },
                             onDismiss: { dismissals?.dismiss(recommendation.id) }
                         )
                     }
@@ -84,6 +101,12 @@ struct RunCompletionView: View {
             .slorunReadingColumn(inset: SlorunSpacing.large)
         }
         .background(SlorunTheme.background)
+        .navigationDestination(item: $selectedRecommendationRunID) { runID in
+            StoredRunDetailView(id: runID)
+        }
+        .navigationDestination(item: $selectedComparisonPair) { pair in
+            RunComparisonView(initialBaselineID: pair.baselineID, initialComparisonID: pair.comparisonID)
+        }
         .onAppear { titleFocused = true }
     }
 

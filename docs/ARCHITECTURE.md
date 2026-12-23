@@ -716,3 +716,102 @@ labeled editable templates without creating a new main tab. `RunCheckpoint` adds
 optional backward-compatible structured workout review fields while keeping
 cross-process resumption explicitly unsupported. Full validation and deferred
 runtime backlog: `docs/SLR_C001_VALIDATION.md`.
+
+
+## SLR-D-001 — Running Analytics, Personal Records & Performance Intelligence
+
+`Core/Analytics/` (`AnalyticsModels.swift`, `PersonalRecordEngine.swift`,
+`WorkoutAndTrainingAnalytics.swift`, `AnalyticsCoordinator.swift`) extends the
+centralized `RunStatistics` namespace into a deterministic, local-first analytics
+platform without introducing a new SwiftData schema (V1–V5 remain untouched),
+third-party dependencies, external services, or physiological/AI fitness claims.
+
+### Domain Separation & Data Quality
+
+Pure `nonisolated Sendable` value calculations operate on `AnalyticsRunSummary`
+(extracted from `StoredRun` summary columns and `TrainingStore` associations without
+faulting `StoredRunContent`) and optional on-demand `AnalyticsRunDetail` payloads.
+Every significant metric carries an explicit `AnalyticsMeasurementQuality`
+(`.exact`, `.derived`, `.approximate`, `.incomplete`, `.unavailable`), ensuring
+missing measurements (such as unrecorded elevation or zero-run average pace) are
+never substituted with fabricated zeros.
+
+### Calendar Semantics & Weighted Metrics
+
+Time ranges (`Week`, `Month`, `Year`, `All Time`, `Custom`) group activities
+strictly by `startedAt` in the active `Calendar` and `TimeZone`, keeping
+midnight-spanning runs undivided on their start day and stepping buckets via
+calendar component addition across DST, leap years, and varying month lengths.
+Overall average pace is computed exclusively as distance-weighted pace
+(`qualifyingActiveSeconds / qualifyingKilometers`), never an unweighted mean of
+per-run paces. Prior-period comparisons match equivalent elapsed windows and flag
+calendar-length differences explicitly.
+
+### Personal Record Engine & Bounded Performance
+
+`PersonalRecordEngine` evaluates nine record categories (`Fastest 1 km`,
+`Fastest 1 mile`, `Best 5K`, `Best 10K`, `Half Marathon`, `Marathon`,
+`Longest Run`, `Longest Active Duration`, `Highest Elevation Gain`), distinguishing
+`.wholeActivity`, `.completeSplit`, `.rollingTrackEffort` (replaying `RunTracker`'s
+exact anchored deadband and segment breaks across continuous accepted GPS tracks),
+`.approximate` alternatives (never promoted to verified personal bests), and
+`.unsupported` states. Average pace from a longer run is never scaled to infer a
+shorter-distance record.
+
+`AnalyticsCoordinator` maintains bounded in-memory caches (`maxDetailEntries = 128`,
+`maxSnapshotEntries = 12`) keyed by `RunStore.dataRevision`, selectively decoding
+`StoredRunContent` off the `MainActor` for structured workouts and qualifying PR
+contenders (`>= 1,000 m`), and evicting deleted run IDs immediately. Full validation
+and deferred runtime backlog: `docs/SLR_D001_VALIDATION.md`.
+
+
+## SLR-E-001 — Native iOS Ecosystem Integration, Live Activities, Widgets & App Intents
+
+`SlorunShared/` (`SharedFormatting.swift`, `SlorunDeepLink.swift`,
+`RunLiveActivityAttributes.swift`, `WidgetSnapshotModels.swift`) defines a lightweight,
+`nonisolated Sendable` shared integration boundary compiled into both `Slorun` and the
+`SlorunWidgets` WidgetKit extension (`slowrunnn.Slorun.Widgets`, iOS 17.0 minimum,
+Swift 6 language mode). `SlorunWatch` and `Shared/Workout` remain untouched and frozen.
+The widget extension never links `RunTracker`, Core Location, HealthKit, WeatherKit,
+or opens the production SwiftData database.
+
+### Live Activities & Dynamic Island
+
+`RunLiveActivityAttributes` and `RunLiveActivityController` (`Core/Platform/`) mirror
+authoritative `RunSessionModel` and `RunTracker` state without introducing a second
+clock or GPS engine. While actively recording, `activeTimerOrigin` equals
+`capturedAt - activeDurationSeconds`, allowing system `Text(timerInterval:)` to display
+smooth active time without per-second background wakeups; pausing (manual or automatic)
+or entering finish confirmation sets `activeTimerOrigin = nil` so active duration
+freezes immediately and reconciles on resume. Continuous metric updates are throttled
+(`>= 8 s` or `>= 50 m` after `>= 4 s`), while semantic transitions emit immediately.
+ActivityKit errors are isolated so recording, checkpointing, and saving never fail.
+Lock Screen banner presentation is self-contained and independent of Dynamic Island
+availability; interactions route safely to the active run screen (`slorun://run/active`)
+without destructive or silent-start extension actions.
+
+### Privacy-Preserving Widget Snapshots & App Group Fallback
+
+`WidgetSnapshotGenerator` and `WidgetSyncCoordinator` write a minimal versioned JSON
+snapshot (`widget-snapshot-v1.json`, `<= 32 KB`, atomic + file protection + backup
+exclusion) containing current-week distance/runs/active duration/7-day buckets, next
+active-plan workout, and latest saved run summary — excluding GPS routes, coordinates,
+HealthKit identifiers, and profile identity. `WidgetSnapshotStore` prefers the shared
+App Group container (`group.slowrunnn.Slorun`) and falls back safely to private
+`Application Support` in the host app (or honest unavailable/Quick Run states in the
+extension) when App Group provisioning is inactive. `SlorunWidgetBundle` provides
+`WeeklyProgressWidget`, `NextWorkoutWidget`, `LatestActivityWidget`, and
+`QuickRunWidget` across Home Screen and Lock Screen families, with coalesced
+`WidgetCenter` reloads and calendar midnight boundary timeline transitions.
+
+### Local Training Reminders, App Intents & Deep Link Router
+
+`TrainingReminderPlanner` and `TrainingReminderCoordinator` reconcile bounded (`<= 24`)
+`UserNotifications` calendar reminders strictly for upcoming uncompleted, non-skipped,
+non-rest workouts in an `.active` training plan, adapting to time-zone changes and
+never requesting permission without an explicit user toggle or mutating training
+records on delivery. `SlorunAppIntents` provides eight foreground-opening `AppIntent`s
+and `SlorunShortcutsProvider` phrases routed through `PendingNavigationQueue` and
+`AppNavigationRouter`, validating all parameters, handling deleted records gracefully,
+and protecting in-flight recording sessions. Full validation and owner provisioning
+requirements: `docs/SLR_E001_VALIDATION.md`.

@@ -27,6 +27,16 @@ struct RunningSettingsView: View {
                             .foregroundStyle(.secondary)
                     }
                 }
+                NavigationLink {
+                    PlatformIntegrationsSettingsView()
+                } label: {
+                    VStack(alignment: .leading, spacing: SlorunSpacing.extraSmall) {
+                        Text("Live Activities, Widgets & Reminders")
+                        Text(platformSummary)
+                            .font(SlorunTypography.supporting)
+                            .foregroundStyle(.secondary)
+                    }
+                }
             }
             Section("Default goal") { RunGoalEditor(goal: $preferences.defaultGoal) }
             Section("Weather") {
@@ -50,6 +60,16 @@ struct RunningSettingsView: View {
         let voice = preferences.assistant.voiceEnabled ? String(localized: "Voice on") : String(localized: "Voice off")
         let haptics = preferences.assistant.hapticsEnabled ? String(localized: "Haptics on") : String(localized: "Haptics off")
         return "\(voice) · \(haptics)"
+    }
+
+    private var platformSummary: String {
+        let live = preferences.platform.liveActivitiesEnabled
+            ? String(localized: "Live Activity on")
+            : String(localized: "Live Activity off")
+        let rem = preferences.platform.trainingRemindersEnabled
+            ? String(localized: "Reminders on")
+            : String(localized: "Reminders off")
+        return "\(live) · \(rem)"
     }
 }
 

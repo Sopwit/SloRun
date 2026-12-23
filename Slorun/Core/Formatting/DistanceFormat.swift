@@ -7,6 +7,7 @@ nonisolated enum DistanceUnit: String, CaseIterable, Codable, Sendable {
     var paceSymbol: String { self == .kilometers ? "min/km" : "min/mi" }
     var meters: Double { self == .kilometers ? 1000 : 1609.344 }
     var paceDescription: String { self == .kilometers ? String(localized: "minutes per kilometer") : String(localized: "minutes per mile") }
+    var sharedUnit: SharedDistanceUnit { self == .kilometers ? .kilometers : .miles }
 }
 /// Presentation only. Domain distances, goals and kilometer boundaries are never converted in storage.
 nonisolated struct DistanceFormat: Equatable, Sendable {

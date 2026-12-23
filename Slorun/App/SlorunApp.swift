@@ -9,6 +9,7 @@ struct SlorunApp: App {
            NSClassFromString("XCTestCase") == nil,
            ProcessInfo.processInfo.environment["XCODE_RUNNING_FOR_PREVIEWS"] != "1" {
             WatchMirrorReceiver.shared.register()
+            TrainingNotificationDelegate.shared.register()
         }
         _storage = State(initialValue: RunStorage(inMemory:
             ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil

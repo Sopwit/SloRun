@@ -2,6 +2,8 @@ import SwiftUI
 
 struct TrainingWorkoutDetailView: View {
     @Environment(RunStore.self) private var store
+    @Environment(RunPreferences.self) private var preferences: RunPreferences?
+    @Environment(TrainingReminderCoordinator.self) private var reminders: TrainingReminderCoordinator?
     @Environment(TrainingRunIntent.self) private var intent: TrainingRunIntent?
     @Environment(\.distanceFormat) private var format
     let planID: UUID
@@ -46,6 +48,23 @@ struct TrainingWorkoutDetailView: View {
                             NavigationLink("Associate Existing Run") { WorkoutRunPicker(workoutID: workoutID) }
                             if workout.runID == nil {
                                 Button(workout.skipped ? "Undo Skip" : "Skip Workout") { action { try store.training.setSkipped(workoutID, !workout.skipped) } }
+                            }
+                            if let preferences,
+                               preferences.platform.trainingRemindersEnabled,
+                               plan.lifecycle == .active,
+                               !plan.isEnded(now: now),
+                               !workout.skipped,
+                               workout.runID == nil {
+                                Toggle(
+                                    "Reminder for this workout",
+                                    isOn: Binding(
+                                        get: { !preferences.platform.isWorkoutReminderMuted(workout.id) },
+                                        set: { enabled in
+                                            preferences.platform.setWorkoutReminderMuted(!enabled, for: workout.id)
+                                            reminders?.scheduleReconcile(preferences: preferences.platform, store: store, now: now)
+                                        }
+                                    )
+                                )
                             }
                         }
                     }

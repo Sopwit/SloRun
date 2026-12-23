@@ -26,6 +26,8 @@ final class RunSessionModel {
     @ObservationIgnored private let canStart: @MainActor () -> Bool
     @ObservationIgnored private let checkpoints: RunCheckpointStore?
     @ObservationIgnored private var pendingSaveID: UUID?
+    /// Optional observer notified on session lifecycle transitions and accepted GPS updates (e.g., Live Activity sync).
+    @ObservationIgnored var onSessionLifecycleChange: (@MainActor (RunSessionModel) -> Void)?
 
     enum Readiness: Equatable {
         case permissionRequired, denied, restricted, reducedAccuracy, acquiring, poorAccuracy, unavailable, ready
@@ -93,6 +95,7 @@ final class RunSessionModel {
             self.autoPausePolicy.invalidate()
             self.resumeProbe = nil
             self.refresh()
+            self.onSessionLifecycleChange?(self)
         }
     }
 
@@ -140,6 +143,7 @@ final class RunSessionModel {
         guard let transitions = workoutEngine?.completeCurrentSegment(metrics: live) else { return }
         emitWorkoutTransitions(transitions)
         captureCheckpoint(force: true)
+        onSessionLifecycleChange?(self)
     }
 
     func skipCurrentWorkoutSegment() {
@@ -149,6 +153,7 @@ final class RunSessionModel {
         guard let transitions = workoutEngine?.skipCurrentSegment(metrics: live) else { return }
         emitWorkoutTransitions(transitions)
         captureCheckpoint(force: true)
+        onSessionLifecycleChange?(self)
     }
 
     var recentlyAutoResumed: Bool {
@@ -330,6 +335,7 @@ final class RunSessionModel {
             } else { autoPausePolicy.invalidate() }
             evaluateActiveFeedback()
             captureCheckpoint()
+            onSessionLifecycleChange?(self)
         } else if state == .paused, pauseReason == .automatic, options.autoPause {
             guard location.authorization == .precise, location.issue == nil else {
                 autoPausePolicy.invalidate(); resumeProbe = nil; return
@@ -391,6 +397,7 @@ final class RunSessionModel {
                 emitFeedback(.sessionStarted)
             }
             captureCheckpoint(force: true)
+            onSessionLifecycleChange?(self)
         }
     }
     func cancelCountdown() {
@@ -398,6 +405,7 @@ final class RunSessionModel {
         countdownStep = .three
         state = .preparing
         stopPreparation()
+        onSessionLifecycleChange?(self)
     }
     func pause() {
         guard state == .active else { return }
@@ -413,6 +421,7 @@ final class RunSessionModel {
         autoPausePolicy.invalidate()
         emitFeedback(reason == .automatic ? .pausedAutomatically : .pausedManually)
         captureCheckpoint(force: true)
+        onSessionLifecycleChange?(self)
         // Existing native GPS stays alive. Paused probes cannot accumulate distance or route points.
     }
     func resume() { resume(automatically: false) }
@@ -427,16 +436,19 @@ final class RunSessionModel {
         state = .active
         emitFeedback(automatically ? .resumedAutomatically : .resumedManually)
         captureCheckpoint(force: true)
+        onSessionLifecycleChange?(self)
     }
     func requestFinish() {
         guard state == .paused else { return }
         state = .finishConfirmation
         captureCheckpoint(force: true)
+        onSessionLifecycleChange?(self)
     }
     func continueRun() {
         guard state == .finishConfirmation else { return }
         state = .paused
         captureCheckpoint(force: true)
+        onSessionLifecycleChange?(self)
     }
     func finish() {
         guard state == .finishConfirmation else { return }
@@ -465,6 +477,7 @@ final class RunSessionModel {
         if pendingSaveID == nil { pendingSaveID = UUID() }
         captureCheckpoint(force: true)
         retrySave()
+        onSessionLifecycleChange?(self)
     }
     func retrySave() {
         guard state == .completed, let snapshot = lastCompletedSnapshot,
@@ -537,6 +550,7 @@ final class RunSessionModel {
         routeGeometry = RunRouteGeometry()
         state = .preparing
         countdownStep = .three
+        onSessionLifecycleChange?(self)
         // The latest completed run remains reviewable for this app session only.
     }
 }
