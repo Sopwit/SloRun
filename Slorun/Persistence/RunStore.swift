@@ -33,7 +33,7 @@ final class RunStore: RunSaving {
     /// Monotonic counter incremented on every history, training plan, or workout library mutation to drive O(1) analytics cache invalidation.
     private(set) var dataRevision: UInt64 = 0
     @ObservationIgnored private let container: ModelContainer
-    @ObservationIgnored private let context: ModelContext
+    @ObservationIgnored let context: ModelContext
 
     var modelContainer: ModelContainer { container }
 
@@ -59,7 +59,7 @@ final class RunStore: RunSaving {
     }
 
     static func makeContainer(inMemory: Bool = false, url: URL? = nil) throws -> ModelContainer {
-        let schema = Schema(versionedSchema: RunSchemaV5.self)
+        let schema = Schema(versionedSchema: RunSchemaV6.self)
         let configuration: ModelConfiguration
         if let url {
             configuration = ModelConfiguration("SlorunRuns", schema: schema, url: url, cloudKitDatabase: .none)
@@ -86,6 +86,9 @@ final class RunStore: RunSaving {
                 snapshot.storedID = row.id
                 snapshot.healthState = HealthExportState(rawValue: row.healthStateRaw) ?? .failed
                 snapshot.structuredWorkoutName = row.structuredWorkoutName
+                if let total = row.totalDurationSeconds {
+                    snapshot.timing = RunTiming(totalSeconds: total, activeSeconds: run.metrics.activeSeconds)
+                }
                 applyGoal(row, to: &snapshot)
                 let fastest = row.fastestKilometerSeconds
                 entries.append(RunHistoryEntry(id: row.id, snapshot: snapshot,
@@ -105,20 +108,43 @@ final class RunStore: RunSaving {
         }
     }
 
+    func refreshAfterExternalMutation() {
+        let revision = dataRevision
+        refresh()
+        if dataRevision == revision { dataRevision &+= 1 }
+    }
+
     func save(_ snapshot: RunSessionSnapshot, id: UUID) throws -> UUID {
         guard !snapshot.isSample, let run = snapshot.recordedRun else { throw StoreError.sampleRun }
         guard validSummary(run), snapshot.goal?.isValid ?? true,
-              snapshot.structuredWorkoutResult?.isValid ?? true else { throw StoreError.invalidSummary }
+              snapshot.structuredWorkoutResult?.isValid ?? true,
+              snapshot.authoritativeTiming?.isValid ?? true else { throw StoreError.invalidSummary }
+        if let auth = snapshot.authoritativeTiming {
+            guard abs(auth.activeDurationSeconds - run.metrics.activeSeconds) <= 0.05,
+                  auth.wallClockStartedAt == run.startedAt, auth.wallClockEndedAt == run.endedAt else {
+                throw StoreError.invalidSummary
+            }
+        }
         // A retry uses the same UUID. An already committed save cannot create a duplicate.
         if try row(id) != nil { refresh(); return id }
         let workoutResultData = try snapshot.structuredWorkoutResult.map { try RunPayloadCodec.encodeWorkoutResult($0) }
+        let sessionTimingData = try snapshot.authoritativeTiming.map { try RunPayloadCodec.encodeSessionTiming($0) }
         let content = StoredRunContent(routeData: try RunPayloadCodec.encodeRoute(run.route),
                                        splitData: try RunPayloadCodec.encodeSplits(run.splits),
-                                       workoutResultData: workoutResultData)
+                                       workoutResultData: workoutResultData,
+                                       sessionTimingData: sessionTimingData)
         let stored = StoredRun(id: id, run: run, content: content)
         stored.goalKindRaw = snapshot.goal?.kind
         stored.goalTarget = snapshot.goal?.target
         stored.structuredWorkoutName = snapshot.structuredWorkoutResult?.snapshot.name ?? snapshot.structuredWorkoutName
+        if let auth = snapshot.authoritativeTiming {
+            stored.totalDurationSeconds = auth.totalDurationSeconds
+            stored.pausedDurationSeconds = auth.pausedDurationSeconds
+        } else if let timing = snapshot.timing,
+                  abs(timing.activeSeconds - run.metrics.activeSeconds) <= 0.05 {
+            stored.totalDurationSeconds = timing.totalSeconds
+            stored.pausedDurationSeconds = timing.pausedSeconds
+        }
         context.insert(stored)
         do { try context.save() }
         catch { context.rollback(); throw error }
@@ -132,9 +158,11 @@ final class RunStore: RunSaving {
         var route: [RunTrackPoint] = []
         var splits: [RunSplit] = []
         var workoutResult: StructuredWorkoutResult?
+        var authoritativeTiming: AuthoritativeSessionTiming?
         var routeIssue: String?
         var splitIssue: String?
         var workoutResultIssue: String?
+        var timingIssue: String?
         if let content = row.content {
             do { route = try RunPayloadCodec.decodeRoute(content.routeData) }
             catch { routeIssue = "Recorded route unavailable: its stored data could not be read." }
@@ -143,6 +171,19 @@ final class RunStore: RunSaving {
             if let data = content.workoutResultData {
                 do { workoutResult = try RunPayloadCodec.decodeWorkoutResult(data) }
                 catch { workoutResultIssue = "Structured workout details unavailable: stored data could not be read." }
+            }
+            if let data = content.sessionTimingData {
+                do {
+                    let decoded = try RunPayloadCodec.decodeSessionTiming(data)
+                    if abs(decoded.activeDurationSeconds - base.metrics.activeSeconds) <= 0.05,
+                       decoded.wallClockStartedAt == base.startedAt, decoded.wallClockEndedAt == base.endedAt {
+                        authoritativeTiming = decoded
+                    } else {
+                        timingIssue = "Session timing log unavailable: stored timing did not match active duration."
+                    }
+                } catch {
+                    timingIssue = "Session timing details unavailable: stored data could not be read."
+                }
             }
         } else {
             routeIssue = "Recorded route unavailable: stored detail data is missing."
@@ -155,6 +196,13 @@ final class RunStore: RunSaving {
         snapshot.structuredWorkoutName = workoutResult?.snapshot.name ?? row.structuredWorkoutName
         snapshot.structuredWorkoutResult = workoutResult
         snapshot.workoutResultIssue = workoutResultIssue
+        snapshot.authoritativeTiming = authoritativeTiming
+        snapshot.timingIssue = timingIssue
+        if let auth = authoritativeTiming {
+            snapshot.timing = auth.runTiming
+        } else if let total = row.totalDurationSeconds {
+            snapshot.timing = RunTiming(totalSeconds: total, activeSeconds: base.metrics.activeSeconds)
+        }
         applyGoal(row, to: &snapshot)
         snapshot.routeIssue = routeIssue; snapshot.splitIssue = splitIssue
         return snapshot

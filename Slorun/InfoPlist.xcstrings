@@ -1,0 +1,57 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "NSHealthShareUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Slorun checks workouts and routes it added to Apple Health so retries can finish your export without duplicates. Slorun does not import your Health history."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SloRun, yeniden denenen aktarımlarda yinelenen kayıt oluşmaması için Apple Sağlık’a eklediği antrenman ve rotaları kontrol eder. Sağlık geçmişinizi içe aktarmaz."
+          }
+        }
+      }
+    },
+    "NSHealthUpdateUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Slorun adds your saved runs, recorded distance, and GPS routes to Apple Health when you connect it or choose to export a run."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Sağlık’ı bağladığınızda veya bir koşuyu aktarmayı seçtiğinizde SloRun kayıtlı koşularınızı, mesafeyi ve GPS rotalarını Apple Sağlık’a ekler."
+          }
+        }
+      }
+    },
+    "NSLocationWhenInUseUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Slorun uses your precise location to record distance, pace, and your outdoor running route, including while an ongoing run is in the background."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SloRun, mesafeyi, tempoyu ve açık hava koşu rotanızı kaydetmek için kesin konumunuzu kullanır. Koşu sürerken uygulama arka planda da konum kullanabilir."
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

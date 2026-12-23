@@ -5,6 +5,7 @@ struct ProgressView: View {
     @Environment(\.distanceFormat) private var format
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.calendar) private var environmentCalendar
+    @Environment(RunPreferences.self) private var preferences: RunPreferences?
     @Environment(RunStore.self) private var store
     @Environment(AnalyticsCoordinator.self) private var injectedCoordinator: AnalyticsCoordinator?
 
@@ -71,6 +72,9 @@ struct ProgressView: View {
                 RunStoreNotice()
 
                 if store.historyError == nil {
+                    PersonalWeeklyGoalsCard(report: PersonalGoalEvaluator.evaluateCurrentWeek(
+                        goals: preferences?.personalGoals ?? PersonalRunningGoals(), summaries: snapshot.allSummaries, now: now, calendar: environmentCalendar
+                    ))
                     timeRangeControl
 
                     heroSummarySection
@@ -167,7 +171,7 @@ struct ProgressView: View {
                     .foregroundStyle(.secondary)
             }
             if snapshot.interval.excludedFutureRunCount > 0 {
-                Text("\(snapshot.interval.excludedFutureRunCount) future-dated \(snapshot.interval.excludedFutureRunCount == 1 ? "entry is" : "entries are") excluded from current totals.")
+                Text("\(snapshot.interval.excludedFutureRunCount) future-dated entries excluded from current totals.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -239,7 +243,7 @@ struct ProgressView: View {
         metricCell(
             title: "Saved runs",
             value: "\(metrics.runCount)",
-            subtitle: metrics.runCount > 0 ? String(localized: "\(metrics.activeDayCount) active \(metrics.activeDayCount == 1 ? "day" : "days")") : nil
+            subtitle: metrics.runCount > 0 ? String(localized: "\(metrics.activeDayCount) active days") : nil
         )
 
         metricCell(

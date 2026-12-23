@@ -1025,3 +1025,56 @@ struct PlatformIntegrationTests {
         #expect(eveningNext == expectedMidnight)
     }
 }
+
+extension PlatformIntegrationTests {
+    @Test func scopedDeletionUpdatesTrainingAnalyticsWidgetsAndReminders() async throws {
+        let store = RunStore(container: try RunStore.makeContainer(inMemory: true))
+        let date = utcDate(2026, 12, 21, hour: 6)
+        let prefs = makeIsolatedPreferences()
+        prefs.platform.trainingRemindersEnabled = true
+        let center = MockLocalNotificationCenter()
+        center.currentAuth = .authorized
+        let reminders = TrainingReminderCoordinator(center: center)
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let snapshotStore = WidgetSnapshotStore(appGroupDirectoryProvider: { nil }, fallbackDirectoryProvider: { folder })
+        let reloader = MockWidgetReloader()
+        let widgets = WidgetSyncCoordinator(snapshotStore: snapshotStore, reloader: reloader)
+        let analytics = AnalyticsCoordinator()
+        let run = RunStoreTests().run(at: date)
+        let id = try store.save(RunSessionSnapshot(recorded: run), id: UUID())
+        let config = TrainingConfiguration(preferredDays: [2, 4, 6], startDate: date, timeZoneID: "UTC")
+        _ = try store.training.create(config)
+        let plan = try #require(store.training.plans.first)
+        let workout = try #require(plan.workouts.first { $0.kind != .rest })
+        try store.training.associate(workoutID: workout.id, runID: id)
+        analytics.refresh(store: store, range: .allTime, now: date.addingTimeInterval(1))
+        #expect(analytics.currentSnapshot?.coreMetrics.runCount == 1)
+        let router = AppNavigationRouter()
+        router.updateActiveSession(sessionID: UUID(), inFlight: true)
+        await #expect(throws: LocalDataDeletionError.activeSessionInProgress) {
+            try await LocalDataDeletionService.deleteAllSavedRuns(store: store, preferences: prefs, navigationRouter: router)
+        }
+        router.updateActiveSession(sessionID: nil, inFlight: false)
+        _ = try await LocalDataDeletionService.deleteAllSavedRuns(
+            store: store, preferences: prefs, analytics: analytics, widgetSync: widgets, reminders: reminders,
+            navigationRouter: router
+        )
+        #expect(store.history.isEmpty)
+        #expect(store.training.plans.first?.workouts.allSatisfy { $0.runID == nil } == true)
+        #expect(analytics.currentSnapshot == nil)
+        #expect(reloader.reloadCalls == 1)
+        let pending = ScheduledTrainingReminder(
+            id: ScheduledTrainingReminder.makeIdentifier(planID: plan.id, workoutID: workout.id),
+            planID: plan.id, workoutID: workout.id, title: "Test", body: "Test", deepLinkURLString: "slorun://plan",
+            year: 2026, month: 12, day: 21, hour: 7, minute: 0, timeZoneIdentifier: "UTC",
+            fireDate: date.addingTimeInterval(3_600)
+        )
+        try await center.schedule(pending)
+        _ = try await LocalDataDeletionService.deleteTrainingData(scope: .trainingPlansOnly, store: store,
+                                                                 preferences: prefs, reminders: reminders)
+        #expect(store.training.plans.isEmpty)
+        #expect(center.pending.isEmpty)
+        #expect(center.removedDeliveredHistory.flatMap { $0 }.contains(pending.id))
+    }
+}

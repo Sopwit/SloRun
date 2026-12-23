@@ -149,6 +149,8 @@ struct StructuredWorkoutSummaryView: View {
 
 struct StructuredWorkoutDetailView: View {
     @Environment(RunStore.self) private var store
+    @Environment(AppNavigationRouter.self) private var router: AppNavigationRouter?
+    @Environment(RunCheckpointStore.self) private var recovery: RunCheckpointStore?
     @Environment(TrainingRunIntent.self) private var trainingIntent: TrainingRunIntent?
     @Environment(\.distanceFormat) private var format
     @Environment(\.dismiss) private var dismiss
@@ -230,7 +232,7 @@ struct StructuredWorkoutDetailView: View {
                         confirmsDelete = true
                     } label: {
                         Label("Delete Workout", systemImage: "trash")
-                    }
+                    }.disabled(router?.isSessionInFlight == true || recovery?.blocksNewRun == true)
                 }
             }
 
@@ -254,6 +256,10 @@ struct StructuredWorkoutDetailView: View {
             titleVisibility: .visible
         ) {
             Button("Delete Workout", role: .destructive) {
+                guard router?.isSessionInFlight != true, recovery?.blocksNewRun != true else {
+                    actionError = String(localized: "Finish the active run or review the interrupted run before managing stored activities.")
+                    return
+                }
                 do {
                     try store.workoutLibrary.delete(current.id)
                     dismiss()

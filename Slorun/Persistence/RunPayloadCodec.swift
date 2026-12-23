@@ -100,6 +100,11 @@ nonisolated enum RunPayloadCodec {
         let result: StructuredWorkoutResult
     }
 
+    struct SessionTimingEnvelope: Codable {
+        let version: Int
+        let timing: AuthoritativeSessionTiming
+    }
+
     static func encodeStructuredWorkout(_ workout: StructuredWorkout) throws -> Data {
         guard workout.isValid else { throw InvalidData.invalidValues }
         return try encode(StructuredWorkoutEnvelope(version: 1, workout: workout))
@@ -122,6 +127,18 @@ nonisolated enum RunPayloadCodec {
         guard envelope.version == 1 else { throw InvalidData.unsupportedVersion }
         guard envelope.result.isValid else { throw InvalidData.invalidValues }
         return envelope.result
+    }
+
+    static func encodeSessionTiming(_ timing: AuthoritativeSessionTiming) throws -> Data {
+        guard timing.isValid else { throw InvalidData.invalidValues }
+        return try encode(SessionTimingEnvelope(version: 1, timing: timing))
+    }
+
+    static func decodeSessionTiming(_ data: Data) throws -> AuthoritativeSessionTiming {
+        let envelope = try PropertyListDecoder().decode(SessionTimingEnvelope.self, from: data)
+        guard envelope.version == 1 else { throw InvalidData.unsupportedVersion }
+        guard envelope.timing.isValid else { throw InvalidData.invalidValues }
+        return envelope.timing
     }
 
     private static func encode<T: Encodable>(_ value: T) throws -> Data {

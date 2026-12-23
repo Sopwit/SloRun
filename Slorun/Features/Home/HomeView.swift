@@ -2,6 +2,7 @@ import SwiftUI
 
 struct HomeView: View {
     @Environment(\.distanceFormat) private var format
+    @Environment(\.calendar) private var calendar
     @Environment(RunStore.self) private var store
     @Environment(RunPreferences.self) private var preferences
     @Environment(TrainingRunIntent.self) private var trainingIntent: TrainingRunIntent?
@@ -55,11 +56,14 @@ struct HomeView: View {
                 RunRecoveryNotice()
                 RunStoreNotice()
                 if store.historyError == nil {
+                    PersonalWeeklyGoalsCard(report: PersonalGoalEvaluator.evaluateCurrentWeek(
+                        goals: preferences.personalGoals, history: store.history, plans: store.training.plans, calendar: calendar
+                    ))
                     SlorunCard {
                         SlorunSectionHeading("This week")
                         Text(format.distance(meters: week.totalDistance * 1000))
                             .font(SlorunTypography.hero).monospacedDigit()
-                        Text("\(week.runs.count) saved \(week.runs.count == 1 ? "run" : "runs")")
+                        Text("\(week.runs.count) saved runs")
                     }
                 }
                 if let recommendation = homeRecommendation {

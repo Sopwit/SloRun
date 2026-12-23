@@ -413,7 +413,7 @@ final class RunSessionModel {
         suspend(reason: .manual)
     }
     private func suspend(reason: PauseReason) {
-        tracker.pause(at: displayInstant)
+        tracker.pause(at: displayInstant, automatic: reason == .automatic)
         pauseReason = reason
         state = .paused
         evaluateStructuredWorkout()
@@ -429,7 +429,7 @@ final class RunSessionModel {
     private func resume(automatically: Bool) {
         guard state == .paused else { return }
         refresh()
-        tracker.resume(at: displayInstant)
+        tracker.resume(at: displayInstant, automatic: automatically)
         automaticResumeAt = automatically ? displayInstant.seconds : nil
         autoPausePolicy.reset(at: displayInstant)
         resumeProbe = nil
@@ -457,7 +457,9 @@ final class RunSessionModel {
         lastCompletedSnapshot = RunSessionSnapshot(recorded: run)
         lastCompletedSnapshot?.goal = options.goal
         lastCompletedSnapshot?.plannedWorkout = options.plannedWorkout
-        lastCompletedSnapshot?.timing = tracker.timing(at: displayInstant)
+        let authTiming = tracker.authoritativeTiming(at: displayInstant)
+        lastCompletedSnapshot?.authoritativeTiming = authTiming
+        lastCompletedSnapshot?.timing = authTiming?.runTiming ?? tracker.timing(at: displayInstant)
         if let engine = workoutEngine {
             let result = engine.finalize(metrics: run.metrics)
             lastCompletedSnapshot?.structuredWorkoutResult = result

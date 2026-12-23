@@ -9,8 +9,10 @@ nonisolated struct RunTracker {
     private(set) var distanceMeters: Double = 0
     private(set) var lastRejection: LocationFilter.Rejection?
     private(set) var completedRun: RecordedRun?
+    private(set) var timingEvents: [RunSessionTimingEvent] = []
     private var startedAt: Date?
     private var startedAtSeconds: TimeInterval?
+    private var finishedAtDate: Date?
     private var finishedAtSeconds: TimeInterval?
     private var segmentStart: RunInstant?
     private var accumulatedSeconds: TimeInterval = 0
@@ -38,6 +40,9 @@ nonisolated struct RunTracker {
         guard state == .preparing else { return }
         startedAt = now.date
         startedAtSeconds = now.seconds
+        finishedAtDate = nil
+        finishedAtSeconds = nil
+        timingEvents = []
         segmentStart = now
         state = .running
         lastRejection = nil
@@ -48,16 +53,36 @@ nonisolated struct RunTracker {
         accumulatedSeconds + (state == .running ? max(0, now.seconds - (segmentStart?.seconds ?? now.seconds)) : 0)
     }
 
-    mutating func pause(at now: RunInstant) {
+    mutating func pause(at now: RunInstant, automatic: Bool = false) {
         guard state == .running else { return }
         accumulatedSeconds = elapsed(at: now)
+        if let startedAtSeconds {
+            let offset = max(accumulatedSeconds, now.seconds - startedAtSeconds)
+            timingEvents.append(RunSessionTimingEvent(
+                kind: .pause,
+                source: automatic ? .automatic : .manual,
+                occurredAt: now.date,
+                monotonicOffsetSeconds: offset,
+                activeSecondsAtEvent: accumulatedSeconds
+            ))
+        }
         segmentStart = nil
         state = .paused
         clearBaseline()
     }
 
-    mutating func resume(at now: RunInstant) {
+    mutating func resume(at now: RunInstant, automatic: Bool = false) {
         guard state == .paused else { return }
+        if let startedAtSeconds {
+            let offset = max(accumulatedSeconds, now.seconds - startedAtSeconds)
+            timingEvents.append(RunSessionTimingEvent(
+                kind: .resume,
+                source: automatic ? .automatic : .manual,
+                occurredAt: now.date,
+                monotonicOffsetSeconds: offset,
+                activeSecondsAtEvent: accumulatedSeconds
+            ))
+        }
         segmentStart = now
         state = .running
         lastRejection = nil
@@ -69,6 +94,7 @@ nonisolated struct RunTracker {
         accumulatedSeconds = elapsed(at: now)
         segmentStart = nil
         state = .finished
+        finishedAtDate = now.date
         finishedAtSeconds = now.seconds
         paceWindow.removeAll()
         let result = RecordedRun(startedAt: startedAt, endedAt: now.date, metrics: metrics(at: now), route: route, splits: splits)
@@ -165,6 +191,21 @@ nonisolated struct RunTracker {
         guard let startedAtSeconds else { return nil }
         return RunTiming(totalSeconds: (finishedAtSeconds ?? now.seconds) - startedAtSeconds,
                          activeSeconds: elapsed(at: now))
+    }
+
+    func authoritativeTiming(at now: RunInstant) -> AuthoritativeSessionTiming? {
+        guard let startedAt, let startedAtSeconds else { return nil }
+        let endSeconds = finishedAtSeconds ?? now.seconds
+        let endDate = finishedAtDate ?? now.date
+        let active = elapsed(at: now)
+        let total = max(active, endSeconds - startedAtSeconds)
+        return AuthoritativeSessionTiming(
+            totalDurationSeconds: total,
+            activeDurationSeconds: active,
+            wallClockStartedAt: startedAt,
+            wallClockEndedAt: endDate,
+            events: timingEvents
+        )
     }
 
     var hasAcceptedFixInSegment: Bool { latestFixSeconds != nil }

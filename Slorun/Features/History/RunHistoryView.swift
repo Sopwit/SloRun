@@ -364,6 +364,8 @@ struct StoredRunDetailView: View {
     var done: (() -> Void)? = nil
     @Environment(RunStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @Environment(AppNavigationRouter.self) private var router: AppNavigationRouter?
+    @Environment(RunCheckpointStore.self) private var recovery: RunCheckpointStore?
     @State private var snapshot: RunSessionSnapshot?
     @State private var loadError: String?
     @State private var confirmsDelete = false
@@ -387,6 +389,7 @@ struct StoredRunDetailView: View {
             }
         }
         .task(id: id) { load() }
+        .onChange(of: store.dataRevision) { load() }
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 if snapshot != nil && store.history.count >= 2 {
@@ -396,7 +399,7 @@ struct StoredRunDetailView: View {
                         Label("Compare", systemImage: "arrow.left.arrow.right")
                     }
                 }
-                if snapshot != nil && !store.health.exporting.contains(id) {
+                if snapshot != nil && !store.health.exporting.contains(id) && !protected {
                     Button(role: .destructive) {
                         confirmsDelete = true
                     } label: {
@@ -420,15 +423,21 @@ struct StoredRunDetailView: View {
 
     private func load() {
         do { snapshot = try store.load(id); loadError = nil }
-        catch { loadError = error.localizedDescription }
+        catch { snapshot = nil; loadError = error.localizedDescription }
     }
 
+    private var protected: Bool { router?.isSessionInFlight == true || recovery?.blocksNewRun == true }
+
     private func delete() {
+        guard !protected, !store.health.exporting.contains(id) else {
+            deleteError = String(localized: "Finish the current run or Apple Health export before deleting.")
+            return
+        }
         do {
             try store.delete(id)
             if let done { done() } else { dismiss() }
         } catch {
-            deleteError = "The run has not been deleted. Retry when local storage is available."
+            deleteError = String(localized: "The run has not been deleted. Retry when local storage is available.")
         }
     }
 }

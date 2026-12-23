@@ -31,6 +31,8 @@ struct RunSessionSnapshot {
     var structuredWorkoutResult: StructuredWorkoutResult? = nil
     var workoutResultIssue: String? = nil
     var timing: RunTiming?
+    var authoritativeTiming: AuthoritativeSessionTiming? = nil
+    var timingIssue: String? = nil
 
     var splitInsights: RunSplitInsights? {
         guard splitIssue == nil, let recordedRun else { return nil }

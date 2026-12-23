@@ -50,6 +50,13 @@ nonisolated struct LocalProfile: Codable, Equatable, Sendable {
         else { throw Failure.unavailable }
         profile = value; issue = nil
     }
+    func deleteProfile() throws {
+        if let url, FileManager.default.fileExists(atPath: url.path) {
+            try FileManager.default.removeItem(at: url)
+        }
+        profile = nil
+        issue = nil
+    }
     /// Downsample before decoding pixels; re-encoding strips input EXIF/location metadata.
     nonisolated static func preparePhoto(_ data: Data) throws -> Data {
         guard data.count <= maximumPhotoInput,

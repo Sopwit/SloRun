@@ -69,7 +69,7 @@ private struct WeeklyProgressWidgetView: View {
 
                 Text(weekly.runCount == 0
                      ? String(localized: "No runs recorded yet")
-                     : String(localized: "\(weekly.runCount) \(weekly.runCount == 1 ? "run" : "runs") · \(SharedMetricFormatter.clock(weekly.totalActiveSeconds))"))
+                     : String(localized: "\(weekly.runCount) runs · \(SharedMetricFormatter.clock(weekly.totalActiveSeconds))"))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
@@ -111,7 +111,7 @@ private struct WeeklyProgressWidgetView: View {
 
                     Text(weekly.runCount == 0
                          ? String(localized: "No saved runs this week")
-                         : String(localized: "\(weekly.runCount) \(weekly.runCount == 1 ? "run" : "runs") · \(SharedMetricFormatter.clock(weekly.totalActiveSeconds)) active"))
+                         : String(localized: "\(weekly.runCount) runs · \(SharedMetricFormatter.clock(weekly.totalActiveSeconds)) active"))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .monospacedDigit()
@@ -182,7 +182,7 @@ private struct WeeklyProgressWidgetView: View {
                     .monospacedDigit()
                     .privacySensitive(entry.isPrivateMode)
 
-                Text("\(weekly.runCount) \(weekly.runCount == 1 ? "run" : "runs")")
+                Text("\(weekly.runCount) runs")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
                     .privacySensitive(entry.isPrivateMode)
@@ -204,7 +204,7 @@ private struct WeeklyProgressWidgetView: View {
     private var inlineLockView: some View {
         if let snap = entry.snapshot, snap.availability != .storageUnavailable {
             let weekly = snap.effectiveWeeklyProgress(at: entry.date)
-            Text("Week: \(SharedMetricFormatter.compactDistance(meters: weekly.totalDistanceMeters, unit: snap.distanceUnit)) · \(weekly.runCount) \(weekly.runCount == 1 ? "run" : "runs")")
+            Text("Week: \(SharedMetricFormatter.compactDistance(meters: weekly.totalDistanceMeters, unit: snap.distanceUnit)) · \(weekly.runCount) runs")
                 .privacySensitive(entry.isPrivateMode)
         } else {
             Text("SloRun · Weekly Progress")

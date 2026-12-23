@@ -1,0 +1,736 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "%lld runs": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld run"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld runs"
+                }
+              }
+            }
+          }
+        },
+        "tr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld koşu"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld koşu"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld runs · %@": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld run · %@"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld runs · %@"
+                }
+              }
+            }
+          }
+        },
+        "tr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld koşu · %@"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld koşu · %@"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld runs · %@ active": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld run · %@ active"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld runs · %@ active"
+                }
+              }
+            }
+          }
+        },
+        "tr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld koşu · %@ etkin süre"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld koşu · %@ etkin süre"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "ACTIVE TIME": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ETKİN SÜRE"
+          }
+        }
+      }
+    },
+    "AVG PACE": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ORT. TEMPO"
+          }
+        }
+      }
+    },
+    "Active time": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Etkin süre"
+          }
+        }
+      }
+    },
+    "Auto-Paused": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otomatik Duraklatıldı"
+          }
+        }
+      }
+    },
+    "Check GPS & start": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GPS’i kontrol et ve başla"
+          }
+        }
+      }
+    },
+    "Check the next scheduled workout from your active local training plan.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Etkin yerel antrenman planınızdaki sıradaki antrenmanı görün."
+          }
+        }
+      }
+    },
+    "DISTANCE": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MESAFE"
+          }
+        }
+      }
+    },
+    "Distance Goal": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mesafe Hedefi"
+          }
+        }
+      }
+    },
+    "Duration Goal": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Süre Hedefi"
+          }
+        }
+      }
+    },
+    "Finish Check": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bitiş Onayı"
+          }
+        }
+      }
+    },
+    "Finished": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bitti"
+          }
+        }
+      }
+    },
+    "Free Run": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Serbest Koşu"
+          }
+        }
+      }
+    },
+    "Goal reached": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hedefe ulaşıldı"
+          }
+        }
+      }
+    },
+    "Goal reached · %@": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hedefe ulaşıldı · %@"
+          }
+        }
+      }
+    },
+    "Hide workout names & pace": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Antrenman adlarını ve tempoyu gizle"
+          }
+        }
+      }
+    },
+    "Latest Activity": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Son Etkinlik"
+          }
+        }
+      }
+    },
+    "Latest Run": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Son Koşu"
+          }
+        }
+      }
+    },
+    "Local storage unavailable. Tap to open SloRun.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yerel depolamaya erişilemiyor. SloRun’u açmak için dokunun."
+          }
+        }
+      }
+    },
+    "Next Workout": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sıradaki Antrenman"
+          }
+        }
+      }
+    },
+    "No runs recorded yet": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Henüz koşu kaydedilmedi"
+          }
+        }
+      }
+    },
+    "No saved runs this week": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu hafta kayıtlı koşu yok"
+          }
+        }
+      }
+    },
+    "No saved runs yet. Tap to prepare a run.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Henüz kayıtlı koşu yok. Koşuya hazırlanmak için dokunun."
+          }
+        }
+      }
+    },
+    "No scheduled workout": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Planlı antrenman yok"
+          }
+        }
+      }
+    },
+    "No upcoming scheduled workout. Tap to open Plan.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yaklaşan planlı antrenman yok. Plan’ı açmak için dokunun."
+          }
+        }
+      }
+    },
+    "Open Run": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Koşuyu Aç"
+          }
+        }
+      }
+    },
+    "Open SloRun": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SloRun’u Aç"
+          }
+        }
+      }
+    },
+    "Open SloRun directly into Run Preparation to check GPS and start a run.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GPS’i kontrol edip koşuya başlamak için Koşu Hazırlığı’nı doğrudan açın."
+          }
+        }
+      }
+    },
+    "Open SloRun once to sync local activity summaries.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yerel etkinlik özetlerini güncellemek için SloRun’u açın."
+          }
+        }
+      }
+    },
+    "Open the latest version of SloRun to refresh widget data.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Araç takımı verilerini güncellemek için SloRun’un en son sürümünü açın."
+          }
+        }
+      }
+    },
+    "Opens GPS readiness & goal setup": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GPS durumu ve hedef ayarlarını açar"
+          }
+        }
+      }
+    },
+    "Out of date": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Güncel değil"
+          }
+        }
+      }
+    },
+    "PACE": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "TEMPO"
+          }
+        }
+      }
+    },
+    "Paused": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Duraklatıldı"
+          }
+        }
+      }
+    },
+    "Planned Workout": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Planlanan Antrenman"
+          }
+        }
+      }
+    },
+    "Prepare Run": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Koşuya Hazırlan"
+          }
+        }
+      }
+    },
+    "Prepare Run in SloRun": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SloRun’da Koşuya Hazırlan"
+          }
+        }
+      }
+    },
+    "Quick Run": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hızlı Koşu"
+          }
+        }
+      }
+    },
+    "Review your most recently saved run summary and jump directly to its details.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En son kaydedilen koşunun özetini görün ve ayrıntılarını açın."
+          }
+        }
+      }
+    },
+    "Running": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Koşuluyor"
+          }
+        }
+      }
+    },
+    "Saved Run": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kayıtlı Koşu"
+          }
+        }
+      }
+    },
+    "Scheduled Run": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Planlanan Koşu"
+          }
+        }
+      }
+    },
+    "Scheduled Workout": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Planlı Antrenman"
+          }
+        }
+      }
+    },
+    "Shared widget container unavailable on this build. Tap to open SloRun.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu sürümde araç takımı paylaşım alanı kullanılamıyor. SloRun’u açmak için dokunun."
+          }
+        }
+      }
+    },
+    "SloRun Session": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SloRun Oturumu"
+          }
+        }
+      }
+    },
+    "SloRun · Weekly Progress": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SloRun · Haftalık İlerleme"
+          }
+        }
+      }
+    },
+    "Standard summaries": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Standart özetler"
+          }
+        }
+      }
+    },
+    "Step %lld/%lld: %@": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adım %lld/%lld: %@"
+          }
+        }
+      }
+    },
+    "Structured Workout": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yapılandırılmış Antrenman"
+          }
+        }
+      }
+    },
+    "Tap to open SloRun": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SloRun’u açmak için dokunun"
+          }
+        }
+      }
+    },
+    "This Week": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu Hafta"
+          }
+        }
+      }
+    },
+    "Today": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bugün"
+          }
+        }
+      }
+    },
+    "Training Plan": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Antrenman Planı"
+          }
+        }
+      }
+    },
+    "Update paused": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Güncelleme duraklatıldı"
+          }
+        }
+      }
+    },
+    "View your recorded distance, run count, and daily activity for the current calendar week.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu takvim haftasının kayıtlı mesafesini, koşu sayısını ve günlük etkinliğini görün."
+          }
+        }
+      }
+    },
+    "Week: %@ · %lld runs": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Week: %@ · %lld run"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Week: %@ · %lld runs"
+                }
+              }
+            }
+          }
+        },
+        "tr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Hafta: %@ · %lld koşu"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Hafta: %@ · %lld koşu"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Weekly Progress": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Haftalık İlerleme"
+          }
+        }
+      }
+    },
+    "Widget summary needs refresh. Tap to open SloRun.": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Araç takımı özeti güncellenmeli. SloRun’u açmak için dokunun."
+          }
+        }
+      }
+    },
+    "Workout": {
+      "localizations": {
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Antrenman"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

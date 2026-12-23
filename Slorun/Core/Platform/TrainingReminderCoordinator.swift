@@ -400,6 +400,12 @@ final class TrainingReminderCoordinator {
         }
     }
 
+    func removeDeletedWorkoutReminders(_ identifiers: [String]) async {
+        guard !identifiers.isEmpty else { return }
+        await center.removePending(identifiers: identifiers)
+        await center.removeDelivered(identifiers: identifiers)
+    }
+
     /// Deterministically reconciles pending notifications with the current training plan and user preferences.
     func reconcileNow(
         preferences: PlatformIntegrationPreferences,

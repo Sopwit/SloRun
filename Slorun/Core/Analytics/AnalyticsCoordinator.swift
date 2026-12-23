@@ -242,6 +242,11 @@ final class AnalyticsCoordinator {
             snapshotCache.removeAll()
             snapshotAccessOrder.removeAll()
             lastKnownRevision = revision
+            if currentSnapshot?.revision != revision {
+                cancelPendingWork()
+                currentSnapshot = nil
+                isRefreshingDetails = false
+            }
         }
     }
 

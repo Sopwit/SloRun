@@ -19,6 +19,7 @@ nonisolated enum HealthAvailability: Sendable { case unavailable, notConfigured,
 nonisolated struct HealthRunExport: Sendable {
     let id: UUID
     let run: RecordedRun
+    var authoritativeTiming: AuthoritativeSessionTiming? = nil
     var identity: String { "slorun.run.\(id.uuidString)" }
     var segments: [[LocationSample]] {
         var result: [[LocationSample]] = []
@@ -107,7 +108,7 @@ final class HealthExportController {
             let snapshot = try store.load(id)
             guard snapshot.routeIssue == nil, let run = snapshot.recordedRun,
                   run.endedAt >= run.startedAt else { throw ExportError.invalidRun }
-            let request = HealthRunExport(id: id, run: run)
+            let request = HealthRunExport(id: id, run: run, authoritativeTiming: snapshot.authoritativeTiming)
             // Always reconcile externally, even when a prior workout UUID was checkpointed.
             let savedID = try await adapter.ensureWorkout(request)
             workoutID = savedID

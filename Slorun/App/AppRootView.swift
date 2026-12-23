@@ -17,6 +17,7 @@ struct AppRootView: View {
     @State private var navigationRouter = AppNavigationRouter()
     private let pendingNavigationQueue = PendingNavigationQueue.shared
     private let injectedStore: RunStore?
+    private let allowsFirstRunOnboarding: Bool
     @State private var fallbackStorage: RunStorage?
 
     init(store: RunStore? = nil, weatherProvider: (any RunWeatherProvider)? = nil) {
@@ -33,6 +34,7 @@ struct AppRootView: View {
         _preferences = State(initialValue: RunPreferences(defaults: isolatedDefaults))
         _assistant = State(initialValue: RunAssistantCoordinator())
         injectedStore = store
+        allowsFirstRunOnboarding = !isolated
         // Avoid double-owning RunStorage when SlorunApp injects the production store.
         _fallbackStorage = State(initialValue: store == nil ? RunStorage(inMemory: isolated) : nil)
     }
@@ -50,7 +52,7 @@ struct AppRootView: View {
 
     private func configuredRoot(store: RunStore) -> some View {
         withSharedEnvironment(
-            tabShell(store: store)
+            rootContent(store: store)
                 .safeAreaInset(edge: .top) {
                     statusNoticeBanner
                 }
@@ -64,7 +66,13 @@ struct AppRootView: View {
                 },
             store: store
         )
+        .preferredColorScheme(preferences.appearance.preferredColorScheme)
         .onOpenURL { url in
+            if case .presentFirstRun = onboardingDecision(store: store),
+               case .success(let route) = SlorunDeepLinkParser.parse(url) {
+                pendingNavigationQueue.enqueue(route)
+                return
+            }
             _ = navigationRouter.handle(
                 url: url,
                 store: store,
@@ -86,6 +94,8 @@ struct AppRootView: View {
             if !enabled { assistant.cancelForDisabledVoice() }
         }
         .onChange(of: store.dataRevision, initial: true) { _, _ in
+            analytics.pruneInvalidatedCaches(revision: store.dataRevision, validRunIDs: Set(store.history.map(\.id)))
+            LocalBackupService.sanitizeNavigationDestinationIfNeeded(router: navigationRouter, store: store)
             syncPlatformServices(store: store)
         }
         .onChange(of: preferences.distanceUnit) { _, _ in
@@ -120,6 +130,33 @@ struct AppRootView: View {
             do { try await Task.sleep(for: .seconds(max(0, discardAt.timeIntervalSinceNow))) }
             catch { return }
             weather.expire(at: .now)
+        }
+    }
+
+    private func onboardingDecision(store: RunStore) -> OnboardingPresentationPolicy.Decision {
+        guard allowsFirstRunOnboarding else { return .alreadyCompleted }
+        return OnboardingPresentationPolicy.evaluate(
+            onboarding: preferences.onboarding,
+            hadPreExistingPreferences: preferences.hadPreExistingPreferenceKeysOnInit,
+            hasSavedRunsOrIssues: !store.history.isEmpty || store.historyError != nil || store.invalidSummaryCount > 0,
+            hasTrainingPlansOrCustomWorkouts: !store.training.plans.isEmpty || !store.workoutLibrary.workouts.isEmpty
+                || store.training.error != nil || store.training.invalidPlanCount > 0
+                || store.workoutLibrary.error != nil || store.workoutLibrary.invalidWorkoutCount > 0,
+            hasLocalProfileOrIssue: profile.profile != nil || profile.issue != nil,
+            hasRecoveryCheckpointOrIssue: recovery.blocksNewRun,
+            isSessionInFlight: navigationRouter.isSessionInFlight
+        )
+    }
+
+    @ViewBuilder
+    private func rootContent(store: RunStore) -> some View {
+        switch onboardingDecision(store: store) {
+        case .presentFirstRun(let step):
+            OnboardingView(initialStep: step) { drainPendingNavigation(store: store) }
+        case .autoSatisfyExistingInstallation:
+            tabShell(store: store).task { preferences.satisfyOnboardingForExistingInstallation() }
+        default:
+            tabShell(store: store)
         }
     }
 
@@ -205,6 +242,7 @@ struct AppRootView: View {
     }
 
     private func drainPendingNavigation(store: RunStore) {
+        if case .presentFirstRun = onboardingDecision(store: store) { return }
         let actions = pendingNavigationQueue.drainAll()
         for action in actions {
             _ = navigationRouter.handle(

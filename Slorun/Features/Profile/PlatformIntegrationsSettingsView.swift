@@ -181,7 +181,7 @@ struct PlatformIntegrationsSettingsView: View {
                             .font(SlorunTypography.supporting)
                             .foregroundStyle(.secondary)
                     } else if let nextDate = reminders?.nextReminderDate {
-                        Text("\(count) upcoming \(count == 1 ? "reminder" : "reminders") scheduled · Next: \(nextDate.formatted(date: .abbreviated, time: .shortened))")
+                        Text("\(count) upcoming reminders scheduled · Next: \(nextDate.formatted(date: .abbreviated, time: .shortened))")
                             .font(SlorunTypography.supporting)
                             .foregroundStyle(.secondary)
                     }

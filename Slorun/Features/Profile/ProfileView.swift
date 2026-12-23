@@ -5,7 +5,11 @@ struct ProfileView: View {
     @Environment(RunStore.self) private var store
     @Environment(LocalProfileStore.self) private var profile
     @Environment(RunPreferences.self) private var preferences
+    @Environment(AppNavigationRouter.self) private var router
+    @Environment(RunCheckpointStore.self) private var recovery
+    @Environment(\.openURL) private var openURL
     @State private var editing = false
+    @State private var welcomeGuide = false
     var body: some View {
         @Bindable var preferences = preferences
         List {
@@ -27,7 +31,12 @@ struct ProfileView: View {
                     ForEach(DistanceUnit.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
                 NavigationLink("Running Settings") { RunningSettingsView() }
-                LabeledContent("Appearance", value: "Follows system")
+                Picker("Appearance", selection: $preferences.appearance) {
+                    ForEach(AppAppearancePreference.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+                LabeledContent("App language", value: AppLanguageSupport.activeLanguageDisplayName())
+                Button("Open iOS Settings", action: openSystemSettings)
+                NavigationLink("Personal Targets") { PersonalGoalsSettingsView() }
             } header: {
                 Text("Preferences")
             } footer: {
@@ -50,17 +59,10 @@ struct ProfileView: View {
                     }
                 }
             }
-            Section("Privacy & App") {
-                NavigationLink("Privacy") {
-                    List {
-                        Section("Your data") {
-                            Text("Runs, GPS routes and training plans are stored locally on this iPhone. Your optional name and photo stay in Slorun's private storage. Selected photos are resized and re-encoded without their original metadata; Slorun does not write to your photo library.")
-                            Text("Profile and interrupted-run checkpoint files are excluded from backups. Display preferences use local device settings. No profile data is sent to a backend.")
-                            Text("Location starts only after you enable GPS. Ongoing runs can use location in the background. Bounded checkpoints may preserve part of an interrupted run for review; they do not resume recording or export to Health after relaunch. Completed runs can be deleted from Run History. Apple Health export is optional; deleting a Slorun run does not delete its Health copy.")
-                            Text("Live Activities and widgets show only concise run totals (active duration, distance, pace, and scheduled workout summaries). GPS routes, coordinates, and personal profile details are never shared with widgets or Lock Screen surfaces. Local workout reminders run entirely on-device without remote push servers.")
-                        }
-                    }.navigationTitle("Privacy")
-                }
+            Section("Data & Help") {
+                NavigationLink("Data & Privacy") { DataPrivacyView() }
+                Button("Welcome Guide") { welcomeGuide = true }
+                    .disabled(router.isSessionInFlight || recovery.blocksNewRun)
                 NavigationLink("About Slorun") {
                     List { Section {
                         SlorunSectionHeading("Slorun")
@@ -73,6 +75,11 @@ struct ProfileView: View {
         }
         .navigationTitle("Profile")
         .sheet(isPresented: $editing) { NavigationStack { ProfileEditorView() } }
+        .sheet(isPresented: $welcomeGuide) { OnboardingView(isReplayFromSettings: true) }
+    }
+
+    private func openSystemSettings() {
+        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
     }
 }
 struct ProfilePortrait: View {

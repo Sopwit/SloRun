@@ -815,3 +815,47 @@ and `SlorunShortcutsProvider` phrases routed through `PendingNavigationQueue` an
 `AppNavigationRouter`, validating all parameters, handling deleted records gracefully,
 and protecting in-flight recording sessions. Full validation and owner provisioning
 requirements: `docs/SLR_E001_VALIDATION.md`.
+
+## SLR-E-002 personal experience and local data
+
+`AppRootView` evaluates onboarding after the local store and recovery checkpoint
+are available. Existing runs, training, profile data, recovery state or historical
+preference keys establish an upgrade. First-run progress and outcomes use
+`app.onboarding.v1`. Deep links wait while first-run onboarding is visible and
+then pass through the normal router. The welcome guide is also available in Profile.
+
+`RunPreferences` owns appearance, running and platform preferences, and optional
+weekly distance, active duration and count targets. Targets use `RunStatistics`
+for the active calendar week and store canonical units. The app applies a root
+color scheme. Widgets and Live Activities use system appearance. English and
+Turkish compile from native catalogs and iOS manages the per-app language.
+
+Profile → Data & Privacy owns file creation, restore review and confirmed scoped
+deletion. Saved Run Details offers individual JSON, CSV and GPX exports and the
+optional summary card. Export and backup workers read through independent SwiftData
+contexts off the main actor. Files are generated in protected app-owned temporary
+directories and surfaced to the iOS share sheet by explicit action. Backup import
+decodes and validates a bounded standalone JSON document before review. No live
+SQLite files or external file references are part of the contract.
+
+Restore performs an insert-only record merge on the same main-actor SwiftData
+context used by the app. Existing identifiers take precedence. Identical records
+are skipped. Material conflicts are shown for acknowledgement. The importer can
+skip an entire plan when a scheduled workout identifier is occupied and clears
+missing or incompatible links on newly inserted scheduled workouts. Active plan
+collisions import paused. A single save commits runs, plans, scheduled workouts
+and custom definitions together, with rollback on failure. Profile and preferences
+are optional independently persisted sections. A failed optional profile write
+is displayed after the record merge. Deletion and restore refresh shared stores,
+advance the revision and reconcile downstream analytics, recommendations, widgets,
+navigation and reminders.
+
+`RunSchemaV6` adds optional total and paused duration on the run row and a versioned
+authoritative session timing payload on its content model. V1–V5 model definitions
+are unchanged. New completed runs retain monotonic totals and observed pause/resume
+events, with original wall-clock timestamps. Older records and recovered sessions
+without this information do not acquire synthetic events. HealthKit continues
+using the explicit active duration and existing sync identifiers and route
+segmentation. Migration, restore and HealthKit execution still require runtime
+validation. See [SLR-E-002 validation](SLR_E002_VALIDATION.md) for the file
+contracts, merge rules and deferred checks.

@@ -143,7 +143,8 @@ enum RunStatistics {
                 goal: snap.goal,
                 hasGoalIssue: snap.goalIssue != nil,
                 structuredWorkoutName: snap.structuredWorkoutName,
-                associatedWorkout: associationMap[entry.id]
+                associatedWorkout: associationMap[entry.id],
+                authoritativeTotalDurationSeconds: snap.timing?.totalSeconds
             )
         }
         .sorted {

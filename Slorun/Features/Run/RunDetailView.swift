@@ -29,6 +29,14 @@ struct RunDetailView: View {
                     }
                     StructuredWorkoutResultView(result: snapshot.structuredWorkoutResult, issue: snapshot.workoutResultIssue)
                 }
+                if !snapshot.isSample {
+                    SlorunSection("Share and export") {
+                        NavigationLink("Share Activity Summary") { ActivitySummaryShareView(snapshot: snapshot) }
+                        if snapshot.storedID != nil, store != nil {
+                            NavigationLink("Export Activity File") { ActivityExportView(run: snapshot) }
+                        }
+                    }
+                }
                 SlorunSection("Route") {
                     if snapshot.isSample {
                         Text("No recorded route for this sample activity.")

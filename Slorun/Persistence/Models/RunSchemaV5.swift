@@ -101,21 +101,3 @@ nonisolated enum RunSchemaV5: VersionedSchema {
         }
     }
 }
-
-nonisolated enum RunMigrationPlan: SchemaMigrationPlan {
-    static var schemas: [any VersionedSchema.Type] {
-        [RunSchemaV1.self, RunSchemaV2.self, RunSchemaV3.self, RunSchemaV4.self, RunSchemaV5.self]
-    }
-    static var stages: [MigrationStage] {
-        [.lightweight(fromVersion: RunSchemaV1.self, toVersion: RunSchemaV2.self),
-         .lightweight(fromVersion: RunSchemaV2.self, toVersion: RunSchemaV3.self),
-         .lightweight(fromVersion: RunSchemaV3.self, toVersion: RunSchemaV4.self),
-         .lightweight(fromVersion: RunSchemaV4.self, toVersion: RunSchemaV5.self)]
-    }
-}
-
-typealias StoredRun = RunSchemaV5.StoredRun
-typealias StoredRunContent = RunSchemaV5.StoredRunContent
-typealias StoredPlan = RunSchemaV5.StoredPlan
-typealias StoredWorkout = RunSchemaV5.StoredWorkout
-typealias StoredStructuredWorkout = RunSchemaV5.StoredStructuredWorkout

@@ -117,18 +117,26 @@ nonisolated struct AnalyticsRunSummary: Identifiable, Equatable, Sendable {
     let hasGoalIssue: Bool
     let structuredWorkoutName: String?
     let associatedWorkout: AssociatedPlanWorkoutSummary?
+    var authoritativeTotalDurationSeconds: TimeInterval? = nil
 
     var distanceKilometers: Double { distanceMeters / 1_000 }
 
-    /// Valid wall-clock elapsed duration only when `endedAt >= startedAt` and at least `activeSeconds`.
-    /// Returns `nil` if a backward system clock adjustment occurred during the run.
+    /// Prefers authoritative monotonic total duration (V6+) when recorded; otherwise uses valid wall-clock span.
     var validElapsedSeconds: TimeInterval? {
+        if let authTotal = authoritativeTotalDurationSeconds,
+           let timing = RunTiming(totalSeconds: authTotal, activeSeconds: activeSeconds) {
+            return timing.totalSeconds
+        }
         let span = endedAt.timeIntervalSince(startedAt)
         return RunTiming(totalSeconds: span, activeSeconds: activeSeconds)?.totalSeconds
     }
 
-    /// Derived wall-clock pause estimate when valid elapsed duration exists.
+    /// Prefers authoritative monotonic paused duration (V6+) when recorded; otherwise uses wall-clock pause estimate.
     var validPausedSeconds: TimeInterval? {
+        if let authTotal = authoritativeTotalDurationSeconds,
+           let timing = RunTiming(totalSeconds: authTotal, activeSeconds: activeSeconds) {
+            return timing.pausedSeconds
+        }
         let span = endedAt.timeIntervalSince(startedAt)
         return RunTiming(totalSeconds: span, activeSeconds: activeSeconds)?.pausedSeconds
     }

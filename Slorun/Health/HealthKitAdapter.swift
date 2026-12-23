@@ -15,6 +15,7 @@ final class HealthKitAdapter: HealthExporting {
         if statuses.contains(.sharingDenied) { return .denied }
         return statuses.allSatisfy { $0 == .sharingAuthorized } ? .ready : .notConfigured
     }
+
     func requestAuthorization() async throws {
         try await store.requestAuthorization(toShare: [workoutType, routeType, distanceType],
                                              read: [workoutType, routeType])
@@ -71,20 +72,24 @@ final class HealthKitAdapter: HealthExporting {
         }
     }
 
-    static func makeWorkout(_ request: HealthRunExport) -> HKWorkout {
-        // The stored engine has exact monotonic active duration, but no pause event log.
-        // Deliberately use the duration initializer rather than inventing pause timestamps.
-        // This API is deprecated since iOS 17; see PHASE5_VALIDATION for the tradeoff.
-        return HKWorkout(activityType: .running, start: request.run.startedAt,
-            end: request.run.endedAt, duration: request.run.metrics.activeSeconds,
+    // Preserve exact recorded active time. The builder derives it from wall-clock events,
+    // which V1–V5 never recorded and which can disagree with monotonic timing on V6.
+    nonisolated static func makeWorkout(_ request: HealthRunExport) -> HKWorkout {
+        HKWorkout(
+            activityType: .running,
+            start: request.run.startedAt,
+            end: request.run.endedAt,
+            duration: request.run.metrics.activeSeconds,
             totalEnergyBurned: nil,
             totalDistance: HKQuantity(unit: .meter(), doubleValue: request.run.metrics.distanceMeters),
-            metadata: metadata(request.identity).merging([HKMetadataKeyIndoorWorkout: false]) { _, new in new })
+            metadata: metadata(request.identity).merging([HKMetadataKeyIndoorWorkout: false]) { _, new in new }
+        )
     }
 
-    private static func metadata(_ identity: String) -> [String: Any] {
+    nonisolated private static func metadata(_ identity: String) -> [String: Any] {
         [HKMetadataKeySyncIdentifier: identity, HKMetadataKeySyncVersion: 1]
     }
+
     private func sample(type: HKSampleType, identity: String) async throws -> HKSample? {
         let predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
             HKQuery.predicateForObjects(withMetadataKey: HKMetadataKeySyncIdentifier, allowedValues: [identity]),
@@ -92,6 +97,7 @@ final class HealthKitAdapter: HealthExporting {
         ])
         return try await samples(type: type, predicate: predicate).first
     }
+
     private func samples(type: HKSampleType, predicate: NSPredicate) async throws -> [HKSample] {
         try await withCheckedThrowingContinuation { continuation in
             let query = HKSampleQuery(sampleType: type, predicate: predicate, limit: 1, sortDescriptors: nil) { _, samples, error in
@@ -101,5 +107,6 @@ final class HealthKitAdapter: HealthExporting {
             store.execute(query)
         }
     }
+
     private enum AdapterError: Error { case reconciliation }
 }
